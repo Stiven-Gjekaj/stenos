@@ -17,7 +17,7 @@ _One timestamped, speaker-attributed transcript. No audio leaves the machine_
   <a href="https://github.com/Stiven-Gjekaj/stenos/actions/workflows/compat.yml"><img src="https://github.com/Stiven-Gjekaj/stenos/actions/workflows/compat.yml/badge.svg" alt="Cross-platform behaviour"/></a>
   <a href="https://github.com/Stiven-Gjekaj/stenos/releases"><img src="https://img.shields.io/github/v/release/Stiven-Gjekaj/stenos?include_prereleases&style=flat-square&color=orange&label=pre-release" alt="The latest pre-release"/></a>
   <a href="https://github.com/Stiven-Gjekaj/stenos/releases"><img src="https://img.shields.io/github/v/release/Stiven-Gjekaj/stenos?style=flat-square&color=blue&label=release" alt="The latest stable release"/></a>
-  <img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT License"/>
+  <img src="https://img.shields.io/badge/license-gpl--3.0-green?style=flat-square" alt="GPL-3.0 License"/>
 </p>
 
 <p align="center">
@@ -576,7 +576,7 @@ what changed between versions.
 
 ## License
 
-Released under the MIT License. See [LICENSE](LICENSE) for the full text, and
+Released under the GPL-3.0-or-later licence. Each copy and fork must keep this licence and publish its source. See [LICENSE](LICENSE) for the full text, and
 [TERMS.md](TERMS.md) for the project terms.
 
 <div align="center">
