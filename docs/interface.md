@@ -1,6 +1,6 @@
 # The window
 
-This page gives the design of the window, and the state of it in 0.3.0.
+This page gives the design of the window, and the state of it in 1.0.0.
 It answers [issue #10](https://github.com/Stiven-Gjekaj/stenos/issues/10).
 
 ---
@@ -82,7 +82,7 @@ A damaged sidecar gives a row with less information, not an error.
 A `.partial` directory that this version cannot read still shows, because a
 person must know about it.
 
-## The window in 0.3.0
+## The window in 1.0.0
 
 `stenos --interface` opens the window. It has a bar and five tabs.
 

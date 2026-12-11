@@ -219,7 +219,7 @@ Bots do not count as people.
 
 A person can leave and come back.
 Thus one empty check does not stop the recording.
-Before 0.4.0, the bot recorded an empty channel until a person ran
+Before 1.0.0, the bot recorded an empty channel until a person ran
 `/record stop`.
 
 ---
