@@ -84,6 +84,9 @@ No release was made with the number 0.2.5.
   run from any folder.
 - **`--transcribe`, `--recover`, and `--interface` work without a token.**
   Before, they stopped with "DISCORD_TOKEN is required".
+- **The executables can open the window.** The freeze spec left out tkinter,
+  so `--interface` opened nothing in a downloaded executable. `--check` now
+  reports `interface available`, and the release build checks it.
 - **`.env.example` lets the platform choose the backend.** It said `mlx`, which
   does not load on Windows, Linux, or in an executable.
 
