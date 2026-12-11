@@ -11,6 +11,7 @@ from __future__ import annotations
 import builtins
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -239,25 +240,16 @@ def test_the_interface_reports_a_missing_toolkit_rather_than_crashing(
     assert any("python3-tk" in message for message in caplog.messages)
 
 
-def test_the_settings_shown_cover_every_limit_that_ends_a_recording(tmp_path: Path) -> None:
+def test_the_form_offers_each_setting_that_the_code_reads() -> None:
     # The commonest question about a recording is which setting decided
-    # something, so a window that omits one is worse than no window.
-    window = pytest.importorskip("stenos.window")
+    # something. A form that leaves one out hides the answer.
+    source = (Path(__file__).resolve().parent.parent / "src" / "stenos" / "config.py").read_text(
+        encoding="utf-8"
+    )
+    read = set(re.findall(r'_lookup\(env, "([A-Z_]+)"\)', source))
+    read |= set(re.findall(r'_read_\w+\(\s*env,\s*"([A-Z_]+)"', source))
 
-    shown = dict(window._settings(Config(discord_token="x", output_dir=tmp_path)))
-
-    assert "Buffer limit" in shown
-    assert "Disk limit" in shown
-    assert "Disconnect grace" in shown
-    assert "Maximum outage" in shown
-    assert shown["Output directory"] == str(tmp_path)
-
-
-def test_a_limit_of_zero_is_shown_as_none(tmp_path: Path) -> None:
-    window = pytest.importorskip("stenos.window")
-
-    assert window._limit(0, "MB") == "none"
-    assert window._limit(1024, "MB") == "1024MB"
+    assert read == {key for key, _label in interface.SETTING_FIELDS}
 
 
 def test_the_rows_a_window_draws_come_from_the_library(tmp_path: Path) -> None:

@@ -28,14 +28,17 @@ from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from . import __version__
-from .config import Config
+from .config import Config, ConfigError, update_env_file
 from .interface import (
+    SETTING_FIELDS,
     ChannelChoice,
     Library,
+    check_settings,
     find_channel,
     library,
     live_recordings,
     open_command,
+    setting_values,
     voice_channels,
 )
 from .runner import BotRunner, RunnerError
@@ -290,12 +293,48 @@ class Window:
         threading.Thread(target=work, name="stenos-transcribe", daemon=True).start()
 
     def _settings_tab(self, tabs: ttk.Notebook) -> None:
-        """The settings in force, read only."""
+        """A field for each setting, and a button that saves them to .env."""
         frame = ttk.Frame(tabs)
         tabs.add(frame, text="Settings")
-        for row, (name, value) in enumerate(_settings(self.config)):
-            ttk.Label(frame, text=name, anchor="w").grid(row=row, column=0, sticky="w", padx=6)
-            ttk.Label(frame, text=value, anchor="w").grid(row=row, column=1, sticky="w", padx=6)
+        values = setting_values(self.config)
+        self.setting_fields: dict[str, tk.StringVar] = {}
+        for row, (key, label) in enumerate(SETTING_FIELDS):
+            ttk.Label(frame, text=label, anchor="w").grid(row=row, column=0, sticky="w", padx=6)
+            field = tk.StringVar(value=values[key])
+            entry = ttk.Entry(frame, textvariable=field, width=56)
+            if key == "DISCORD_TOKEN":
+                entry.configure(show="*")
+            entry.grid(row=row, column=1, sticky="we", padx=6, pady=1)
+            self.setting_fields[key] = field
+        frame.columnconfigure(1, weight=1)
+        ttk.Button(frame, text="Save to .env", command=self.save_settings).grid(
+            row=len(SETTING_FIELDS), column=1, sticky="e", padx=6, pady=8
+        )
+
+    def save_settings(self) -> None:
+        """Check the fields, then write them to the .env file of this folder.
+
+        A wrong value is refused before anything is written, with the same
+        message that Stenos gives at start.
+        """
+        values = {key: field.get().strip() for key, field in self.setting_fields.items()}
+        try:
+            config = check_settings(values)
+        except ConfigError as error:
+            self._say(f"Not saved: {error}")
+            return
+        target = Path.cwd() / ".env"
+        try:
+            update_env_file(target, values)
+        except OSError as error:
+            self._say(f"Could not write {target}: {error}")
+            return
+        self.config = config
+        connected = self.runner is not None and self.runner.running
+        self._say(
+            f"Saved to {target}."
+            + (" Disconnect and connect again to use the new settings." if connected else "")
+        )
 
     # The refresh.
 
@@ -427,28 +466,6 @@ class Window:
     def run(self) -> int:
         self.root.mainloop()
         return 0
-
-
-def _settings(config: Config) -> list[tuple[str, str]]:
-    """The settings as rows, in the order of the documentation."""
-    return [
-        ("Backend", config.whisper_backend),
-        ("Model", config.whisper_model),
-        ("Language", config.language or "auto"),
-        ("Segment gap", f"{config.segment_gap:g}s"),
-        ("Minimum segment", f"{config.min_segment:g}s"),
-        ("Maximum segment", f"{config.max_segment:g}s"),
-        ("Buffer limit", _limit(config.max_buffer_mb, "MB")),
-        ("Disk limit", _limit(config.max_disk_mb, "MB")),
-        ("Disconnect grace", _limit(config.disconnect_grace, "s")),
-        ("Maximum outage", _limit(config.max_outage, "s")),
-        ("Output directory", str(config.output_dir)),
-        ("Keep audio", "yes" if config.keep_audio else "no"),
-    ]
-
-
-def _limit(value: float, unit: str) -> str:
-    return "none" if value <= 0 else f"{value:g}{unit}"
 
 
 def _library_rows(found: Library) -> list[tuple[str, ...]]:
