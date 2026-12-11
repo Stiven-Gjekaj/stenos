@@ -287,8 +287,14 @@ class TimestampedSink(Sink):
         filters: dict[str, Any] | None = None,
         storage: SpillWriter | None = None,
         spill_above: int = 0,
+        excluded: Callable[[int], bool] | None = None,
     ) -> None:
         super().__init__(filters=filters)
+        #: Answers whether a person opted out. The sink keeps no audio of that
+        #: person, and ``segments`` gives none of what it kept before the opt
+        #: out. Asked on each packet, so an opt out during a call acts at once.
+        self.excluded = excluded
+        self._excluded_packets = 0
         if segment_gap < 0:
             raise ValueError(f"segment_gap must not be negative, got {segment_gap}")
         if max_segment <= 0:
@@ -449,6 +455,10 @@ class TimestampedSink(Sink):
             with self._lock:
                 self._unattributed += 1
             return
+        if self._is_excluded(speaker):
+            with self._lock:
+                self._excluded_packets += 1
+            return
 
         now = self._clock()
         retiring: list[Segment] = []
@@ -520,9 +530,31 @@ class TimestampedSink(Sink):
             self._reducer = None
 
     def segments(self) -> list[Segment]:
-        """Return every recorded segment ordered by position in the call."""
+        """Return every recorded segment ordered by position in the call.
+
+        A segment of a person who opted out is not in the list, also when the
+        sink recorded it before the opt out.
+        """
         with self._lock:
-            return sorted(self._segments, key=lambda segment: (segment.start, segment.user_id))
+            kept = [item for item in self._segments if not self._is_excluded(item.user_id)]
+        return sorted(kept, key=lambda segment: (segment.start, segment.user_id))
+
+    def _is_excluded(self, user_id: int) -> bool:
+        check = self.excluded
+        if check is None:
+            return False
+        try:
+            return bool(check(user_id))
+        except Exception:
+            # A store that cannot answer must not stop the recording. The
+            # pipeline asks again before it transcribes.
+            return False
+
+    @property
+    def excluded_packets(self) -> int:
+        """Packets from people who opted out, which the sink did not keep."""
+        with self._lock:
+            return self._excluded_packets
 
     @property
     def buffered_bytes(self) -> int:

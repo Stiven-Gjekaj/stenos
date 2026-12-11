@@ -805,3 +805,41 @@ def test_a_reconnect_inside_the_tolerance_does_not_rebase() -> None:
     # Placed at ten seconds by the media clock it carries, not at eleven where
     # it happened to arrive.
     assert segments[-1].start == pytest.approx(10.0)
+
+
+# A person who opted out.
+
+_FRAME = b"\x00\x04" * 960
+
+
+def test_the_sink_keeps_no_audio_of_a_person_who_opted_out() -> None:
+    out = {12}
+    sink = TimestampedSink(excluded=out.__contains__)
+
+    for _ in range(5):
+        sink.write(_FRAME, 11)
+        sink.write(_FRAME, 12)
+
+    assert {segment.user_id for segment in sink.segments()} == {11}
+    assert sink.excluded_packets == 5
+    assert 12 not in sink.user_ids
+
+
+def test_an_opt_out_during_the_call_removes_what_was_kept_before() -> None:
+    out: set[int] = set()
+    sink = TimestampedSink(excluded=out.__contains__)
+    sink.write(_FRAME, 12)
+
+    out.add(12)
+
+    assert sink.segments() == []
+
+
+def test_a_store_that_cannot_answer_does_not_stop_the_recording() -> None:
+    def broken(_user_id: int) -> bool:
+        raise OSError("disk gone")
+
+    sink = TimestampedSink(excluded=broken)
+    sink.write(_FRAME, 11)
+
+    assert [segment.user_id for segment in sink.segments()] == [11]
