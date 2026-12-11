@@ -348,3 +348,9 @@ def test_a_backend_that_cannot_say_leaves_the_numbers_out() -> None:
     segment = payload["segments"][0]
     assert "no_speech" not in segment
     assert "logprob" not in segment
+
+
+def test_a_merged_line_keeps_the_length_of_its_audio() -> None:
+    lines = merge([TranscribedSegment(user_id=11, start=2.0, duration=3.5, text="hello")], {})
+
+    assert lines[0].duration == 3.5

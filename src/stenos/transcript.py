@@ -169,6 +169,8 @@ class TranscriptLine:
     user_id: int
     speaker: str
     text: str
+    #: Seconds of audio that the line came from. Subtitles need an end time.
+    duration: float = 0.0
 
 
 #: Collapsed out of a rendered name. A transcript line is
@@ -217,6 +219,7 @@ def merge(
             user_id=result.user_id,
             speaker=resolve_speaker(result.user_id, names),
             text=result.text.strip(),
+            duration=result.duration,
         )
         for result in results
         if result.text.strip() and not result.suppressed
