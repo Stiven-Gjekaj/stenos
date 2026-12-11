@@ -87,9 +87,11 @@ If libopus is in a different directory, set `OPUS_LIBRARY_PATH` to the file.
    and make an application.
 2. Under **Bot**, make a bot and copy its token.
 3. Select the scopes `bot` and `applications.commands`.
-4. Select the permissions **View Channel**, **Connect**, **Send Messages**, and
-   **Attach Files**.
-   The permissions integer is `1084416`.
+4. Select the permissions **View Channel**, **Connect**, **Send Messages**,
+   **Attach Files**, and **Change Nickname**.
+   The permissions integer is `68193280`.
+   Without **Change Nickname**, the bot records, but its nickname does not
+   show that it records.
 5. Invite the bot with the URL that the portal makes.
 
 Stenos needs no privileged intent.
