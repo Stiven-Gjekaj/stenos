@@ -88,6 +88,22 @@ __all__ = [
 ]
 
 
+#: How often the bot checks each recording against the buffer limit, the
+#: connection, and the empty channel. A runaway recording stops within a few
+#: seconds of audio, and the check costs almost nothing.
+BUFFER_CHECK_SECONDS = 15.0
+
+log = logging.getLogger("stenos")
+
+
+class RecordingError(RuntimeError):
+    """A recording could not start. The message tells the person why.
+
+    The slash command sends the message as its answer, and the window shows
+    it on the screen.
+    """
+
+
 @dataclass
 class RecordingSession:
     """State held for one guild while a recording is in progress."""
@@ -178,15 +194,6 @@ async def name_the_unnamed(bot: Any, session: RecordingSession) -> int:
     if found:
         log.info("Found the names of %d speakers that the cache did not have.", found)
     return found
-
-
-#: How often a recording is measured against the buffer ceiling and its
-#: connection checked. Often enough that a runaway is caught within a few
-#: seconds of audio, rarely enough to be free.
-BUFFER_CHECK_SECONDS = 15.0
-
-
-log = logging.getLogger("stenos")
 
 
 class StenosBot(discord.Bot):  # type: ignore[misc]
@@ -1205,15 +1212,6 @@ def _repaired(applied: bool) -> str:
 def _limit(value: float, unit: str) -> str:
     """A ceiling that zero switches off, rendered so the report says which."""
     return f"{value:g}{unit}" if value > 0 else "none"
-
-
-class RecordingError(RuntimeError):
-    """A recording could not be started, with a sentence saying why.
-
-    Carries what to tell whoever asked rather than a stack trace, because both
-    callers report it: a slash command answers an interaction with it and the
-    interface will put it on screen.
-    """
 
 
 def open_storage(config: Config, channel_name: str, started_at: datetime) -> SpillWriter | None:
