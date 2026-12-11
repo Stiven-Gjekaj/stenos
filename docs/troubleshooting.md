@@ -236,7 +236,9 @@ A value of `0` gives invented lines.
 
 Stenos keeps the name of each person who joins the channel during a
 recording.
-When it cannot find a name, it writes `Unknown (<user id>)`.
+Before it transcribes, it looks up each speaker with no name: first in the
+cache of the server, then with a request to Discord.
+When all of these fail, it writes `Unknown (<user id>)`.
 
 The user ID is in the `.json` sidecar.
 You can find the person from it.

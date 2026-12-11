@@ -79,6 +79,9 @@ during a long inference.
 - Segments cut at gaps in transmission, with no voice activity detector
 - Names kept when people join, so a person who leaves early keeps a name
 - Each start and stop announced in the text channel
+- The nickname of the bot shows that it records
+- `/record optout` for each person who does not want to be recorded
+- A recording stops when the channel stays empty
 - A recording that captured nothing tells you why
 - A recording that grows too large moves to disk, and stops at a limit
 - A lost connection ends the recording, and keeps what it captured
@@ -95,6 +98,8 @@ during a long inference.
 - Resampling with an anti-aliasing filter, in the same process
 - Silence removed before the model can invent a line from it
 - A `.txt` transcript and a `.json` sidecar with a version number
+- SRT and WebVTT subtitles and Markdown, if you ask for them
+- A large transcript sent as a zip file
 - The audio kept if you ask, one WAV file for each speaker
 - A window to see recordings, transcripts, and settings
 - Transcription of audio files with no Discord connection
@@ -148,11 +153,14 @@ stenos                    # start the bot
 | `/record start` | Joins your voice channel, starts to record, and tells the text channel. |
 | `/record status` | Gives the time, the number of speakers, and the memory in use. |
 | `/record stop` | Stops, transcribes, and posts the transcript. |
+| `/record optout` | Stenos keeps no audio of you and writes no line for you, on each server, until you opt in. |
+| `/record optin` | Stenos records you again. |
 
 Stenos writes `stenos-<channel>-<time>.txt` in `OUTPUT_DIR`, which is
 `transcripts/` by default.
-It attaches the file to the message when the file is smaller than the upload
-limit of the server.
+It attaches the file to the message.
+A file that is larger than the upload limit of the server goes as a zip file.
+Set `OUTPUT_FORMATS` to also write SRT and WebVTT subtitles, or Markdown.
 [docs/configuration.md](docs/configuration.md) describes each setting.
 
 ## Consent
@@ -166,6 +174,9 @@ Stenos always tells the channel when it records.
 Discord shows the bot in the voice channel.
 If the bot cannot post the start message, it leaves the channel and does not
 record.
+While it records, its nickname ends with `[recording]`.
+Each person can run `/record optout`.
+Then Stenos keeps no audio of that person and writes no line for that person.
 There is no silent recording mode, and there will be none.
 
 ## Build

@@ -8,6 +8,28 @@ From 0.3.0, each version is a semantic version, `MAJOR.MINOR.PATCH`.
 The sections before 0.3.0 use the old four part version `X.N.V.M`.
 One section is for one series of those versions.
 
+## 0.4.0 (unreleased)
+
+### Added
+
+- **`/record optout` and `/record optin`.** A person who opts out is not in
+  any recording on any server. The sink keeps no audio of that person, and an
+  opt out during a call removes the audio that the call already has. The
+  announcement tells each person about the command.
+- **The nickname shows a recording.** While the bot records, its nickname
+  ends with `[recording]`, so a person who joins later can see it. This needs
+  the Change Nickname permission.
+- **A recording stops in a channel that stays empty**, after `EMPTY_TIMEOUT`
+  seconds (300 by default). Bots do not count. Issue #16.
+- **A large transcript goes as a zip file.** If the zip file is also too large,
+  the message gives the path of the transcript on the host. Issue #7.
+- **SRT, WebVTT, and Markdown.** `OUTPUT_FORMATS` writes them next to the
+  transcript.
+- **Stenos looks up an unknown speaker** in the server cache, then with a
+  request to Discord, before it writes "Unknown". Issue #13.
+- **Steps for a live test** with many speakers, in `docs/live-test.md`, for
+  issue #4.
+
 ## 0.3.0 (unreleased)
 
 The work of the 0.2.5 series is in this release.
