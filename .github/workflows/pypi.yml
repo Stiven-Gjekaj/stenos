@@ -1,0 +1,51 @@
+name: pypi
+
+# Publishes the wheel and the source distribution to PyPI.
+#
+# It runs when a person publishes a release on GitHub, not when the release
+# workflow makes the draft. An upload to PyPI cannot be undone, so the person
+# who publishes the release decides.
+#
+# It uses trusted publishing: PyPI trusts this workflow, and no token is
+# stored. It runs only after a person sets the repository variable
+# PUBLISH_PYPI to true. docs/releasing.md tells how to set up PyPI.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish to PyPI
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Build
+        run: uv build
+
+      - name: Check that the version is the version of the release
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          expected=$(echo "${TAG#v}" | sed -E 's/-alpha\./a/; s/-beta\./b/; s/-rc\./rc/')
+          ls dist
+          wheel="dist/stenos-${expected}-py3-none-any.whl"
+          [ -f "$wheel" ] || { echo "dist has no wheel for ${expected}" >&2; exit 1; }
+
+      - name: Publish
+        uses: pypa/gh-action-pypi-publish@release/v1

@@ -170,3 +170,12 @@ def test_signing_comes_before_the_executable_is_packaged() -> None:
 
     assert names.index("Sign and notarize on macOS") < names.index("Package")
     assert names.index("Sign on Windows") < names.index("Package")
+
+
+def test_pypi_waits_for_a_person_to_publish_the_release() -> None:
+    # An upload to PyPI cannot be undone. A draft is not a decision.
+    assert triggers("pypi.yml") == {"release": {"types": ["published"]}}
+    job = workflow("pypi.yml")["jobs"]["publish"]
+
+    assert job["if"] == "vars.PUBLISH_PYPI == 'true'"
+    assert job["permissions"]["id-token"] == "write"
