@@ -9,6 +9,7 @@ import logging
 import platform
 import signal
 import time
+import zipfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -82,6 +83,7 @@ __all__ = [
     "announcement",
     "build_bot",
     "combine_progress",
+    "deliverable",
     "describe_environment",
     "describe_result",
     "discard_audio",
@@ -1269,7 +1271,10 @@ async def finish_recording(
     if closing:
         message += f" {closing}"
 
-    return message, _attachment_for(result, session.guild), result
+    upload, note = deliverable(result, getattr(session.guild, "filesize_limit", 0) or 0)
+    if note:
+        message += f" {note}"
+    return message, None if upload is None else discord.File(upload), result
 
 
 def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any:
@@ -1419,14 +1424,35 @@ async def _reply(destination: Any, message: str, attachment: Any) -> bool:
     return True
 
 
-def _attachment_for(result: RecordingResult, guild: Any) -> Any:
-    """Attach the transcript when it fits inside the guild's upload limit."""
+def deliverable(result: RecordingResult, limit: int) -> tuple[Path | None, str]:
+    """The file to attach to the message, and a sentence about it if needed.
+
+    Issue #7. The transcript goes as it is when it is smaller than the upload
+    limit of the server. Plain text compresses well, so a larger transcript
+    goes as a zip file. When the zip is also too large, nothing is attached,
+    and the sentence says where the transcript is, so that a person who does
+    not sit at the host can find it.
+    """
     if result.packet_count == 0 or not result.lines:
-        return None
-    limit = getattr(guild, "filesize_limit", 0) or 0
-    if result.transcript_path.stat().st_size >= limit:
-        return None
-    return discord.File(result.transcript_path)
+        return None, ""
+    transcript = result.transcript_path
+    if transcript.stat().st_size < limit:
+        return transcript, ""
+
+    archive = transcript.with_suffix(".zip")
+    try:
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
+            bundle.write(transcript, arcname=transcript.name)
+    except OSError:
+        log.warning("Could not write %s.", archive, exc_info=True)
+    else:
+        if archive.stat().st_size < limit:
+            return archive, "The transcript is too large to attach, so it is in a zip file."
+        archive.unlink(missing_ok=True)
+    return None, (
+        f"The transcript is too large to attach, also as a zip file. "
+        f"It is at {transcript} on the host."
+    )
 
 
 def build_bot(config: Config) -> StenosBot:

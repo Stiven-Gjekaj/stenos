@@ -2099,3 +2099,50 @@ async def test_an_empty_stop_says_why_in_the_channel(
     message = session.text_channel.sent[-1][0]
     assert "nobody was in general for 5m 0s" in message
     assert "EMPTY_TIMEOUT" in message
+
+
+# Issue #7: a transcript larger than the upload limit.
+
+
+def written_result(tmp_path: Path, text: str) -> Any:
+    from stenos.transcript import TranscriptLine
+
+    path = tmp_path / "stenos-general-20260809T150000Z.txt"
+    path.write_text(text, encoding="utf-8")
+    return bot_module.RecordingResult(
+        transcript_path=path,
+        sidecar_path=path.with_suffix(".json"),
+        lines=[TranscriptLine(start=0.0, user_id=11, speaker="Alpha", text="hello")],
+        segment_count=1,
+        duration=1.0,
+        packet_count=50,
+        speakers=1,
+    )
+
+
+def test_a_small_transcript_goes_as_it_is(tmp_path: Path) -> None:
+    result = written_result(tmp_path, "[00:00:00] Alpha: hello\n")
+
+    assert bot_module.deliverable(result, 1_000_000) == (result.transcript_path, "")
+
+
+def test_a_large_transcript_goes_as_a_zip_file(tmp_path: Path) -> None:
+    result = written_result(tmp_path, "[00:00:00] Alpha: the same line again\n" * 5000)
+    limit = result.transcript_path.stat().st_size // 4
+
+    upload, note = bot_module.deliverable(result, limit)
+
+    assert upload == result.transcript_path.with_suffix(".zip")
+    assert upload.stat().st_size < limit
+    assert "zip" in note
+
+
+def test_a_transcript_too_large_for_a_zip_says_where_it_is(tmp_path: Path) -> None:
+    result = written_result(tmp_path, "[00:00:00] Alpha: hello\n" * 100)
+
+    upload, note = bot_module.deliverable(result, 10)
+
+    assert upload is None
+    assert str(result.transcript_path) in note
+    # A zip that cannot go does not stay on the disk.
+    assert not result.transcript_path.with_suffix(".zip").exists()
