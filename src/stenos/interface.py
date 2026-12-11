@@ -313,6 +313,7 @@ SETTING_FIELDS: tuple[tuple[str, str], ...] = (
     ("EMPTY_TIMEOUT", "Empty channel timeout (s)"),
     ("OUTPUT_DIR", "Output directory"),
     ("KEEP_AUDIO", "Keep audio"),
+    ("OUTPUT_FORMATS", "Extra formats (srt, vtt, md)"),
 )
 
 
@@ -334,6 +335,7 @@ def setting_values(config: Config) -> dict[str, str]:
         "EMPTY_TIMEOUT": f"{config.empty_timeout:g}",
         "OUTPUT_DIR": str(config.output_dir),
         "KEEP_AUDIO": "true" if config.keep_audio else "false",
+        "OUTPUT_FORMATS": ",".join(config.output_formats),
     }
 
 

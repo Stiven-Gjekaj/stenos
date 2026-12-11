@@ -257,6 +257,23 @@ If it cannot write the audio, the transcript stays.
 
 Stenos accepts `true`, `1`, `yes`, `on`, and the opposites, with any case.
 
+### `OUTPUT_FORMATS`
+
+*Default: empty.*
+
+Extra formats to write next to the `.txt` transcript and the `.json`
+sidecar, separated by commas.
+Stenos always writes `.txt` and `.json`.
+
+| Format | File | Use |
+| --- | --- | --- |
+| `srt` | `.srt` | SubRip subtitles, for a video player or an editor |
+| `vtt` | `.vtt` | WebVTT subtitles with a voice tag for each speaker, for a web page |
+| `md` | `.md` | Markdown, for notes and wikis |
+
+A subtitle starts at the time of the line and stays for the length of its
+audio, at least one second.
+
 ---
 
 ## Runtime

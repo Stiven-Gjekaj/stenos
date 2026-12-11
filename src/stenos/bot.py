@@ -51,6 +51,9 @@ from .transcript import (
     TranscriptLine,
     build_sidecar,
     merge,
+    render_markdown,
+    render_srt,
+    render_vtt,
     resolve_speaker,
     sanitize_filename,
     speaker_from_filename,
@@ -102,6 +105,7 @@ __all__ = [
     "run_pipeline",
     "save_audio",
     "transcribe_files",
+    "write_extra_formats",
 ]
 
 
@@ -118,6 +122,8 @@ class RecordingResult:
     speakers: int
     #: Written only when KEEP_AUDIO is set, one file per participant.
     audio_paths: list[Path] = field(default_factory=list)
+    #: The SRT, WebVTT, and Markdown files that OUTPUT_FORMATS asked for.
+    extra_paths: list[Path] = field(default_factory=list)
 
 
 def discard_audio(sink: TimestampedSink) -> None:
@@ -235,6 +241,10 @@ def run_pipeline(
         ),
     )
 
+    extra_paths = write_extra_formats(
+        transcript_path, lines, config.output_formats, channel=channel_name, recorded_at=recorded_at
+    )
+
     audio_paths: list[Path] = []
     if config.keep_audio:
         audio_paths = save_audio(sink, names, transcript_path=transcript_path)
@@ -254,7 +264,40 @@ def run_pipeline(
         packet_count=packet_count,
         speakers=len({line.user_id for line in lines}),
         audio_paths=audio_paths,
+        extra_paths=extra_paths,
     )
+
+
+def write_extra_formats(
+    transcript_path: Path,
+    lines: list[TranscriptLine],
+    formats: Sequence[str],
+    *,
+    channel: str,
+    recorded_at: datetime,
+) -> list[Path]:
+    """Write each extra format next to the transcript, with the same stem.
+
+    The .txt transcript is the deliverable and it is already written. A disk
+    that refuses an extra file must not lose the transcript.
+    """
+    renderers = {
+        "srt": lambda: render_srt(lines),
+        "vtt": lambda: render_vtt(lines),
+        "md": lambda: render_markdown(
+            lines, title=f"{channel}, {recorded_at.strftime('%Y-%m-%d %H:%M')} UTC"
+        ),
+    }
+    written: list[Path] = []
+    for name in formats:
+        path = transcript_path.with_suffix(f".{name}")
+        try:
+            path.write_text(renderers[name](), encoding="utf-8", newline="\n")
+        except OSError:
+            log.exception("Could not write %s", path)
+            continue
+        written.append(path)
+    return written
 
 
 @dataclass
@@ -1289,7 +1332,7 @@ async def finish_recording(
         len(result.lines),
         result.segment_count,
     )
-    for path in result.audio_paths:
+    for path in [*result.extra_paths, *result.audio_paths]:
         log.info("Wrote %s.", path)
 
     message = describe_result(result, stopped=stopped)
@@ -1634,6 +1677,7 @@ def describe_environment(config: Config) -> str:
         f"empty timeout    {_limit(config.empty_timeout, 's')}",
         f"output directory {output_state(config.output_dir)}",
         f"keep audio       {config.keep_audio}",
+        f"output formats   {', '.join(('txt', 'json', *config.output_formats))}",
         f"opus loaded      {ensure_opus()}",
         f"encryption       {dave_support().summary}",
         f"receive          {receive_support().summary}",

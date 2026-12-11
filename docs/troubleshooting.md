@@ -28,6 +28,7 @@ max outage       900s
 empty timeout    300s
 output directory transcripts
 keep audio       False
+output formats   txt, json
 opus loaded      True
 encryption       davey 0.1.6, protocol 1
 receive          py-cord 2.8.1, sink contract adapted to its rewritten receive path

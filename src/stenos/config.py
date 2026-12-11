@@ -18,6 +18,7 @@ __all__ = [
     "BACKEND_FASTER_WHISPER",
     "BACKEND_MLX",
     "CERT_FILE_VARIABLE",
+    "EXTRA_FORMATS",
     "Config",
     "ConfigError",
     "bundle_directory",
@@ -76,6 +77,9 @@ DEFAULT_MAX_OUTAGE = 900.0
 DEFAULT_EMPTY_TIMEOUT = 300.0
 DEFAULT_OUTPUT_DIR = Path("transcripts")
 
+#: The formats that Stenos can write in addition to .txt and .json.
+EXTRA_FORMATS = ("srt", "vtt", "md")
+
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
 _FALSE_VALUES = frozenset({"0", "false", "no", "off"})
 
@@ -103,6 +107,8 @@ class Config:
     empty_timeout: float = DEFAULT_EMPTY_TIMEOUT
     keep_audio: bool = False
     output_dir: Path = field(default=DEFAULT_OUTPUT_DIR)
+    #: Extra formats to write next to the .txt transcript and its .json sidecar.
+    output_formats: tuple[str, ...] = ()
 
 
 _APPLE_SILICON_MACHINES = frozenset({"arm64", "aarch64"})
@@ -290,6 +296,23 @@ def _read_output_dir(env: Mapping[str, str]) -> Path:
     return Path(raw).expanduser()
 
 
+def _read_formats(env: Mapping[str, str]) -> tuple[str, ...]:
+    """The extra output formats, in a fixed order, with no repeats.
+
+    ``txt`` and ``json`` are accepted and ignored, because Stenos always writes
+    them. A person who lists them is not wrong.
+    """
+    raw = _lookup(env, "OUTPUT_FORMATS")
+    if raw is None:
+        return ()
+    asked = {item.strip().lower().lstrip(".") for item in raw.split(",") if item.strip()}
+    unknown = sorted(asked - set(EXTRA_FORMATS) - {"txt", "json"})
+    if unknown:
+        supported = ", ".join(EXTRA_FORMATS)
+        raise ConfigError(f"OUTPUT_FORMATS can hold {supported}, got {', '.join(unknown)}")
+    return tuple(name for name in EXTRA_FORMATS if name in asked)
+
+
 def _read_guild_id(env: Mapping[str, str]) -> int | None:
     raw = _lookup(env, "GUILD_ID")
     if raw is None:
@@ -362,6 +385,7 @@ def load_config(
         empty_timeout=_read_float(env, "EMPTY_TIMEOUT", DEFAULT_EMPTY_TIMEOUT, minimum=0.0),
         keep_audio=_read_bool(env, "KEEP_AUDIO", False),
         output_dir=_read_output_dir(env),
+        output_formats=_read_formats(env),
     )
 
 

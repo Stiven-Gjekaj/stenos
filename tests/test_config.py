@@ -302,3 +302,16 @@ def test_a_value_with_spaces_and_quotes_reads_back_the_same(
     forget(monkeypatch, "DISCORD_TOKEN", "OUTPUT_DIR")
 
     assert load_config().output_dir == Path(folder)
+
+
+def test_the_extra_formats_are_read_in_a_fixed_order() -> None:
+    config = load_config(
+        {"DISCORD_TOKEN": "x", "OUTPUT_FORMATS": " MD, .srt ,txt, json,srt"}, use_dotenv=False
+    )
+
+    assert config.output_formats == ("srt", "md")
+
+
+def test_an_unknown_format_names_the_setting() -> None:
+    with pytest.raises(ConfigError, match="OUTPUT_FORMATS"):
+        load_config({"DISCORD_TOKEN": "x", "OUTPUT_FORMATS": "srt,docx"}, use_dotenv=False)

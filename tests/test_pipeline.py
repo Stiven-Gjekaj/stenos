@@ -551,3 +551,23 @@ def test_a_file_this_project_did_not_write_becomes_its_own_speaker(
 
 def test_transcribing_a_file_that_is_not_there_says_so(tmp_path: Path) -> None:
     assert bot_module.transcribe([tmp_path / "absent.wav"], config_for(tmp_path)) == 2
+
+
+def test_the_extra_formats_go_next_to_the_transcript(tmp_path: Path) -> None:
+    backend = MockBackend(texts=["hello"])
+
+    result = run(
+        tmp_path, speech(0.0, 11), {11: "Alpha"}, backend=backend, output_formats=("srt", "md")
+    )
+
+    stem = result.transcript_path.with_suffix("")
+    assert result.extra_paths == [stem.with_suffix(".srt"), stem.with_suffix(".md")]
+    assert "Alpha: hello" in stem.with_suffix(".srt").read_text(encoding="utf-8")
+    assert stem.with_suffix(".md").read_text(encoding="utf-8").startswith("# general, ")
+    assert not stem.with_suffix(".vtt").exists()
+
+
+def test_no_extra_format_by_default(tmp_path: Path) -> None:
+    result = run(tmp_path, speech(0.0, 11), {11: "Alpha"})
+
+    assert result.extra_paths == []
