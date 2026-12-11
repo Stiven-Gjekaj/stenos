@@ -51,7 +51,7 @@ Run these commands. CI runs the same commands.
 
 Install the hooks, so that the first two commands run before each commit:
 
-    uv run pre-commit install
+    uvx pre-commit install
 
 - `pytest` runs the unit tests. The coverage must stay above 70 percent.
 - `pytest tests/compat -m compat` runs the platform checks.
