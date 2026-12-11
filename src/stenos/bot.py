@@ -741,6 +741,23 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             return None
         return await finish_recording(self, session)
 
+    async def stop_and_report(
+        self, guild_id: int
+    ) -> tuple[str, Any, RecordingResult | None] | None:
+        """Stop the recording in a guild and post the result in its text channel.
+
+        The window uses this. It has no interaction to answer, so the result
+        goes to the channel where the recording started, as for a recording
+        that stops by itself. Returns None when nothing records in the guild.
+        """
+        session = self.sessions.get(guild_id)
+        finished = await self.end_recording(guild_id)
+        if session is None or finished is None:
+            return None
+        message, attachment, _result = finished
+        await _reply(session.text_channel, message, attachment)
+        return finished
+
     async def finish_and_report(
         self,
         session: RecordingSession,

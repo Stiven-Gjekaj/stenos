@@ -1923,3 +1923,26 @@ async def test_a_start_that_cannot_be_announced_raises_and_leaves_nothing(
     assert bot.sessions == {}
     assert channel.voice_client.recording is False
     assert channel.voice_client.disconnected is True
+
+
+async def test_a_stop_with_no_command_posts_in_the_text_channel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bot_module, "load_backend", lambda *_args: MockBackend())
+    bot = make_bot(tmp_path)
+    channel = FakeVoiceChannel(2, "general", [FakeMember(11, "Alpha")])
+    text = FakeTextChannel()
+    session = await bot.start_announced(channel, text_channel=text, guild=FakeGuild(1))
+    feed(session)
+
+    finished = await bot.stop_and_report(1)
+
+    assert finished is not None
+    _message, _attachment, result = finished
+    assert result is not None and result.transcript_path.is_file()
+    assert "Recording stopped" in text.sent[-1][0]
+    assert bot.sessions == {}
+
+
+async def test_a_stop_with_nothing_recording_returns_nothing(tmp_path: Path) -> None:
+    assert await make_bot(tmp_path).stop_and_report(1) is None
