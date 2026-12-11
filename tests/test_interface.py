@@ -20,7 +20,7 @@ import pytest
 
 from stenos import bot as bot_module
 from stenos import interface
-from stenos.config import Config
+from stenos.config import Config, ConfigError
 from stenos.interface import Library, library, live_recordings
 from stenos.spill import SpillWriter
 
@@ -325,3 +325,52 @@ def test_a_choice_finds_its_channel_again() -> None:
     assert interface.find_channel(bot, choice) is channel
     bot.guilds = []
     assert interface.find_channel(bot, choice) is None
+
+
+# The settings form and the command that opens a file.
+
+
+def test_the_form_shows_each_setting_that_it_offers(tmp_path: Path) -> None:
+    values = interface.setting_values(Config(discord_token="x", output_dir=tmp_path))
+
+    assert set(values) == {key for key, _label in interface.SETTING_FIELDS}
+    assert values["LANGUAGE"] == "auto"
+    assert values["KEEP_AUDIO"] == "false"
+    assert values["GUILD_ID"] == ""
+
+
+def test_the_values_of_the_form_read_back_as_the_same_settings(tmp_path: Path) -> None:
+    original = Config(
+        discord_token="x",
+        guild_id=42,
+        language="sq",
+        segment_gap=0.6,
+        keep_audio=True,
+        output_dir=tmp_path,
+    )
+
+    assert interface.check_settings(interface.setting_values(original)) == original
+
+
+def test_a_wrong_value_in_the_form_names_the_setting(tmp_path: Path) -> None:
+    values = interface.setting_values(Config(discord_token="x", output_dir=tmp_path))
+    values["SEGMENT_GAP"] = "soon"
+
+    with pytest.raises(ConfigError, match="SEGMENT_GAP"):
+        interface.check_settings(values)
+
+
+def test_the_form_accepts_an_empty_token() -> None:
+    values = interface.setting_values(Config(discord_token=""))
+
+    assert interface.check_settings(values).discord_token == ""
+
+
+@pytest.mark.parametrize(
+    ("system", "expected"),
+    [("Darwin", ["open", "a.txt"]), ("Linux", ["xdg-open", "a.txt"]), ("Windows", None)],
+)
+def test_a_file_opens_with_the_command_of_the_platform(
+    system: str, expected: list[str] | None
+) -> None:
+    assert interface.open_command(Path("a.txt"), system) == expected

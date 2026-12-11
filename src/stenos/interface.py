@@ -21,17 +21,22 @@ from pathlib import Path
 from typing import Any
 
 from .bot import RecordingSession, StenosBot, format_duration
+from .config import Config, load_config
 from .spill import SPILL_SUFFIX, partial_recordings, read_spill
 
 __all__ = [
+    "SETTING_FIELDS",
     "ChannelChoice",
     "Library",
     "LiveRecording",
     "PastTranscript",
     "Unfinished",
+    "check_settings",
     "find_channel",
     "library",
     "live_recordings",
+    "open_command",
+    "setting_values",
     "voice_channels",
 ]
 
@@ -289,3 +294,65 @@ def find_channel(bot: Any, choice: ChannelChoice) -> Any:
             if int(channel.id) == choice.channel_id:
                 return channel
     return None
+
+
+#: The settings that the window can edit, in the order of configuration.md.
+SETTING_FIELDS: tuple[tuple[str, str], ...] = (
+    ("DISCORD_TOKEN", "Discord token"),
+    ("GUILD_ID", "Server ID"),
+    ("WHISPER_BACKEND", "Backend"),
+    ("WHISPER_MODEL", "Model"),
+    ("LANGUAGE", "Language"),
+    ("SEGMENT_GAP", "Segment gap (s)"),
+    ("MIN_SEGMENT", "Minimum segment (s)"),
+    ("MAX_SEGMENT", "Maximum segment (s)"),
+    ("MAX_BUFFER_MB", "Memory limit (MB)"),
+    ("MAX_DISK_MB", "Disk limit (MB)"),
+    ("DISCONNECT_GRACE", "Disconnect grace (s)"),
+    ("MAX_OUTAGE", "Maximum outage (s)"),
+    ("OUTPUT_DIR", "Output directory"),
+    ("KEEP_AUDIO", "Keep audio"),
+)
+
+
+def setting_values(config: Config) -> dict[str, str]:
+    """The settings as the text that the window shows in each field."""
+    return {
+        "DISCORD_TOKEN": config.discord_token,
+        "GUILD_ID": "" if config.guild_id is None else str(config.guild_id),
+        "WHISPER_BACKEND": config.whisper_backend,
+        "WHISPER_MODEL": config.whisper_model,
+        "LANGUAGE": config.language or "auto",
+        "SEGMENT_GAP": f"{config.segment_gap:g}",
+        "MIN_SEGMENT": f"{config.min_segment:g}",
+        "MAX_SEGMENT": f"{config.max_segment:g}",
+        "MAX_BUFFER_MB": f"{config.max_buffer_mb:g}",
+        "MAX_DISK_MB": f"{config.max_disk_mb:g}",
+        "DISCONNECT_GRACE": f"{config.disconnect_grace:g}",
+        "MAX_OUTAGE": f"{config.max_outage:g}",
+        "OUTPUT_DIR": str(config.output_dir),
+        "KEEP_AUDIO": "true" if config.keep_audio else "false",
+    }
+
+
+def check_settings(values: dict[str, str]) -> Config:
+    """Check the settings from the form with the same rules as at start.
+
+    Raises ``ConfigError`` with the name of the setting that is wrong, so the
+    window can refuse the value before it writes anything.
+    The token can be empty here: a person can transcribe files without it.
+    """
+    return load_config(values, use_dotenv=False, require_token=False)
+
+
+def open_command(path: Path, system: str) -> list[str] | None:
+    """The command that opens a file in its usual application.
+
+    Returns None on Windows, where ``os.startfile`` does this and there is no
+    command to run.
+    """
+    if system == "Windows":
+        return None
+    if system == "Darwin":
+        return ["open", str(path)]
+    return ["xdg-open", str(path)]
