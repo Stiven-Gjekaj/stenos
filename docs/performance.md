@@ -1,28 +1,46 @@
 # Performance
 
-This page gives the approximate time to transcribe a call of one hour with
-five speakers.
+This page gives the time to transcribe a call of one hour with five
+speakers.
 It assumes about 40 minutes of speech after Stenos removes the silence.
 
-| Model | mlx-whisper (M-series) | faster-whisper (CUDA) | faster-whisper (CPU, 8 cores) |
-| --- | --- | --- | --- |
-| `tiny` | about 1 min | less than 1 min | about 3 min |
-| `base` | about 2 min | about 1 min | about 4 min |
-| `small` | about 4 min | about 1 min | about 10 min |
-| `medium` | about 8 min | about 2 min | about 25 min |
-| `large-v3` | about 12 min | about 4 min | about 50 min |
+## Measured on an Apple M5
 
-**These values are estimates, not measurements.**
-They come from the published speed of each runtime.
-The real time changes with the chip, its temperature, the quantity of speech,
-and the number of segments.
-The order of the rows is reliable.
-The values are not.
-[Issue #12](https://github.com/Stiven-Gjekaj/stenos/issues/12) replaces them
-with measurements.
+| Model | mlx-whisper (GPU) | faster-whisper (CPU, 10 cores) | faster-whisper (CUDA) |
+| --- | --- | --- | --- |
+| `tiny` | 0.3 min (145x) | 2.1 min (19x) | not measured |
+| `base` | 0.5 min (88x) | 3.8 min (11x) | not measured |
+| `small` | 1.2 min (33x) | 8.9 min (4.5x) | not measured |
+| `medium` | 5.9 min (6.8x) | 23.5 min (1.7x) | not measured |
+| `large-v3` | 7.3 min (5.5x) | 44.4 min (0.9x) | not measured |
+
+The value in parentheses is the speed: seconds of speech for each second of
+work.
+The time for 40 minutes of speech is 40 minutes divided by the speed.
+
+How the values were measured, on 2026-12-11:
+
+- An Apple M5 with 10 cores and 16 GB of memory, macOS, Stenos 1.0.0,
+  mlx 0.32.5.
+- A test call of 4.7 minutes with three voices from the `say` command of
+  macOS: 4.0 minutes of speech in 45 segments, in English, with
+  `--language en`.
+- `python -m stenos.benchmark`, with one untimed segment before the clock, so
+  the time to load the model is not in the result.
+- faster-whisper ran on the CPU in float32. ctranslate2 has no float16 on this
+  CPU.
+
+The voices of `say` are clearer than people on a real call.
+A real call has more segments for the same speech, and noise.
+Thus a real call can take longer.
+
+The `medium` models of mlx are float32, so `medium` is almost as slow as
+`large-v3` on mlx.
+On Apple Silicon, select `small` or `large-v3`, not `medium`.
 
 `small` is the default.
 After `small`, the accuracy on conversation increases slowly.
+There is no CUDA machine for a measurement yet.
 
 ## Measure on your machine
 
