@@ -281,10 +281,19 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         stopped twice by two checks overlapping, and so the stop command sees a
         recording that is already ending as one that is not there.
         """
-        over = [session for session in list(self.sessions.values()) if self._past_ceiling(session)]
-        for session in over:
+        return self._deregister(
+            [session for session in list(self.sessions.values()) if self._past_ceiling(session)]
+        )
+
+    def _deregister(self, sessions: list[RecordingSession]) -> list[RecordingSession]:
+        """Remove each session from the register, and return the same list.
+
+        A check that ends a recording calls this before it ends it. Thus two
+        checks that overlap cannot end the same recording twice.
+        """
+        for session in sessions:
             self.sessions.pop(session.guild_id, None)
-        return over
+        return sessions
 
     def ceiling(self, session: RecordingSession) -> tuple[float, str]:
         """The limit that ends this recording, and the setting that named it.
@@ -400,9 +409,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             elif now - session.disconnected_since >= grace:
                 lost.append(session)
 
-        for session in lost:
-            self.sessions.pop(session.guild_id, None)
-        return lost
+        return self._deregister(lost)
 
     def outage_limit(self, session: RecordingSession) -> tuple[float, str]:
         """The limit that ended this recording, and the setting that named it.
@@ -507,9 +514,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 )
             elif now - session.empty_since >= timeout:
                 empty.append(session)
-        for session in empty:
-            self.sessions.pop(session.guild_id, None)
-        return empty
+        return self._deregister(empty)
 
     async def enforce_empty(self) -> None:
         """Stop each recording in a channel that stayed empty, and say why."""
