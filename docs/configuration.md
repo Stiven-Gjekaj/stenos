@@ -1,10 +1,12 @@
 # Configuration
 
-Every setting Stenos reads, what it does, and when to change it. Copy
-`.env.example` to `.env` and edit it, or set the variables in the environment.
+This page describes each setting that Stenos reads, what it does, and when to
+change it.
+Copy `.env.example` to `.env` in the working directory and edit it.
+You can also set the variables in the environment.
 
-Values are validated on startup. A malformed one stops the process with a
-message naming the setting, rather than failing later at the point of use.
+Stenos checks each value when it starts.
+If a value is not correct, Stenos stops and names the setting.
 
 ---
 
@@ -12,18 +14,22 @@ message naming the setting, rather than failing later at the point of use.
 
 ### `DISCORD_TOKEN`
 
-**Required.** The bot token from the Discord developer portal.
+**Required.** The token of the bot, from the Discord developer portal.
 
-There is no default and no way to run without it. `stenos --help` and
-`stenos --version` work without one; everything else refuses.
+There is no default.
+`stenos --help`, `stenos --version`, and `stenos --transcribe` work without a
+token.
+The other commands need it.
 
 ### `GUILD_ID`
 
-*Default: unset.*
+*Default: not set.*
 
-When set, slash commands register to that one guild and appear immediately.
-Left unset, they register globally, which can take up to an hour to propagate.
-Set it while developing.
+When you set it, the slash commands register on that one server and appear
+immediately.
+When you do not set it, they register on all servers.
+That can take up to one hour.
+Set it while you develop.
 
 ---
 
@@ -31,42 +37,47 @@ Set it while developing.
 
 ### `WHISPER_BACKEND`
 
-*Default: `mlx` in `.env.example`. Unset behaves as `auto`.*
+*Default: `auto`.*
 
-One of `mlx`, `faster-whisper`, or `auto`. `auto` resolves to `mlx` on Apple
-Silicon and `faster-whisper` on every other platform.
+One of `mlx`, `faster-whisper`, or `auto`.
+`auto` selects `mlx` on Apple Silicon and `faster-whisper` on all other
+platforms.
+A standalone executable selects the backend that it contains.
 
-Selecting a backend that is not installed produces an install instruction, not
-an import traceback. Check before a call:
+If the backend is not installed, Stenos tells you how to install it.
+Check before a call:
 
 ```sh
 stenos --check
 ```
 
-Underscores and case are accepted, so `faster_whisper` and `MLX` both work.
+Stenos accepts underscores and capital letters, so `faster_whisper` and `MLX`
+both work.
 
 ### `WHISPER_MODEL`
 
 *Default: `small`.*
 
-One of `tiny`, `base`, `small`, `medium`, `large-v3`, or an `.en` variant of
-the first three. A Hugging Face repository path is also accepted and passed
-through unchanged, which is how you use a quantised community build.
+One of `tiny`, `base`, `small`, `medium`, `large-v3`, or the `.en` form of the
+first three.
+You can also give the path of a Hugging Face repository.
+Stenos gives the path to the backend with no change.
+Use this for a quantised model from the community.
 
-`small` is the default because it is where accuracy stops improving quickly for
-conversational speech. See the performance table in the README for the cost of
-each size.
+`small` is the default.
+After `small`, the accuracy on conversation increases slowly.
+[performance.md](performance.md) gives the time for each size.
 
 ### `LANGUAGE`
 
 *Default: `auto`.*
 
-An ISO 639-1 code such as `en` or `sq`, or `auto` to let the model detect the
-language of each segment.
+An ISO 639-1 code such as `en` or `sq`.
+With `auto`, the model finds the language of each segment.
 
-Setting it explicitly is faster and more accurate when you know the language,
-because detection runs per segment and short segments give it little to work
-with.
+If you know the language, set it.
+Then the transcription is faster and more accurate, because a short segment
+gives the detection little to work with.
 
 ---
 
@@ -76,163 +87,162 @@ with.
 
 *Default: `0.4` seconds.*
 
-How long a speaker must stop transmitting before their current segment is
-closed and the next packet starts a new one.
+When a speaker stops for longer than this, the current segment closes.
+The next packet starts a new segment.
 
-Discord transmits only during speech, so this threshold is what separates
-utterances. Raising it merges sentences separated by a short pause into one
-segment; lowering it splits a single sentence across several. The default suits
-conversational speech.
+Discord sends audio only while a person speaks, so this gap separates the
+phrases.
+A larger value joins sentences with a short pause into one segment.
+A smaller value cuts one sentence into many segments.
+The default is correct for conversation.
 
-The comparison is strictly greater than, so a gap of exactly `SEGMENT_GAP` stays
-in the current segment.
+A gap of exactly `SEGMENT_GAP` stays in the current segment.
 
 ### `MIN_SEGMENT`
 
 *Default: `0.3` seconds.*
 
-Segments shorter than this are discarded before transcription.
+Stenos discards a segment that is shorter than this, before transcription.
 
-This exists because Whisper hallucinates confidently on near-silence, emitting
-lines like "Thank you." or "Subscribe" from breath noise and keyboard clicks.
-Lower it only if you are losing genuine one-word answers, and expect phantom
-lines in exchange.
+Whisper invents text from near-silence, for example "Thank you." from the
+sound of a breath.
+Make this value smaller only if Stenos loses real answers of one word.
+Then expect some invented lines.
 
 ### `MAX_SEGMENT`
 
 *Default: `30` seconds.*
 
-The point at which a segment closes for length rather than for silence.
+At this length, a segment closes, also when the speaker does not stop.
 
-Two reasons, and neither is arbitrary. A speaker who never pauses longer than
-`SEGMENT_GAP` would otherwise hold the whole call in one segment, so nothing
-bounds what is held in memory or the work of reducing it at the end. And 30
-seconds is the window a Whisper encoder reads, so a segment longer than this is
-chunked by the backend anyway, at a boundary you do not choose and with no
-timestamp of its own. Splitting here gives each part the offset it happened at.
+There are two reasons:
 
-A split can land mid-sentence. That is already true of the backend's internal
-chunking, and the bound is worth it.
+- A speaker who never stops for longer than `SEGMENT_GAP` keeps all of the
+  call in one segment.
+  Then nothing limits the memory for that segment.
+- A Whisper encoder reads 30 seconds at a time.
+  The backend cuts a longer segment anyway, at a point that you do not choose,
+  with no time for each part.
+  When Stenos cuts the segment, each part gets its own time.
+
+A cut can occur in the middle of a sentence.
+The cut in the backend has the same problem.
 
 ### `MAX_BUFFER_MB`
 
 *Default: `1024` megabytes. `0` removes the limit.*
 
-Buffered audio at which a recording stops being held in memory and continues on
-disk instead.
+When the audio in memory gets to this size, the recording continues on disk.
 
-A recording holds about 32,000 bytes for every second of speech, summed across
-speakers, so the default is roughly nine hours before it fires. Below the mark
-nothing is written until the call ends, which is what keeps an unattended host
-off the disk. Above it, each segment moves to `OUTPUT_DIR` as it closes and the
-memory is released, so the call continues rather than ending.
+One second of speech uses about 32,000 bytes, for all speakers together.
+Thus the default is about nine hours.
+Below the limit, Stenos writes nothing until the call ends.
+Above the limit, Stenos moves each segment to `OUTPUT_DIR` when the segment
+closes, and releases the memory.
+The call continues.
 
-**This used to end the recording.** Before `0.2.3` there was nowhere for the
-audio to go, so crossing the mark stopped the call and transcribed what it had.
-The limit that ends a recording is now [`MAX_DISK_MB`](#max_disk_mb), and this
-one only decides where the audio lives. A host that was set low deliberately,
-to stop long calls, wants that value in `MAX_DISK_MB` now.
+Before 0.2.3, this limit stopped the recording.
+Now [`MAX_DISK_MB`](#max_disk_mb) stops a recording, and this limit only
+decides where the audio is.
+If you used a small value to stop long calls, put that value in
+`MAX_DISK_MB`.
 
-Lower it on a small host, which is the case it exists for: a Raspberry Pi with
-a gigabyte cannot hold a long meeting, and used to lose it. Set it to `0` to
-keep the whole call resident however long it runs.
+Make the value smaller on a small host, such as a Raspberry Pi with one
+gigabyte of memory.
+Set it to `0` to keep all of the call in memory.
 
 ### `MAX_DISK_MB`
 
 *Default: `4096` megabytes. `0` removes the limit.*
 
-Audio at which a recording stops itself, transcribes what it captured, and says
-so in the text channel. Counts what is on disk as well as what is in memory, so
-it bounds the whole recording rather than either half.
+When the audio gets to this size, the recording stops.
+Stenos transcribes the audio that it has and tells the text channel.
+The size includes the audio on disk and the audio in memory.
 
-Generous on purpose, at some thirty five hours of speech. It exists to stop a
-small host filling its disk, not to bound an ordinary call, so the number that
-matters is how much room `OUTPUT_DIR` has rather than how long a meeting runs.
+The default is about 35 hours of speech.
+It prevents a full disk on a small host.
+It does not limit a usual call.
 
-Set it to `0` only if you would rather lose a recording, or fill a disk, than
-have a call stop on its own.
+Set it to `0` only if a full disk is better for you than a call that stops.
 
-Audio spilled this way lives in a `.partial` directory beside the transcripts
-and is removed once the transcript is written. One left behind means the
-process did not survive the call; see
-[`--recover`](troubleshooting.md#a-recording-was-interrupted).
+Audio on disk is in a `.partial` directory next to the transcripts.
+Stenos removes the directory after it writes the transcript.
+If a `.partial` directory stays, the process stopped during the call.
+See [`--recover`](troubleshooting.md#a-recording-was-interrupted).
 
 ### `DISCONNECT_GRACE`
 
 *Default: `60` seconds. `0` waits forever.*
 
-How long a recording waits for a lost voice connection to come back before it
-ends itself, transcribes what it captured, and says so in the text channel.
+When the voice connection is lost for this time, the recording stops.
+Stenos transcribes the audio that it has and tells the text channel.
 
-Losing the network takes the gateway with it, so the event that would report a
-disconnect never arrives and the only account left is the voice connection's
-own state. py-cord reconnects and resumes on its own, and reads as disconnected
-for the whole of that attempt, so this cannot be short: its connect timeout
-alone is 30 seconds, and a recording ended during a recovery is a recording cut
-in half for no reason.
+When the network is lost, the gateway is lost too.
+Thus no event tells Stenos about the disconnection.
+Stenos reads the state of the voice connection.
+py-cord tries to connect again, and the state is "disconnected" during the
+attempt.
+Its connect timeout is 30 seconds.
+Thus this value must be longer than that.
 
-Being moved to another channel is different. That arrives as an event, cannot
-be anything but a real move, and ends the recording at once. Being removed from
-the channel waits like a network loss does, because py-cord's reconnect asks
-Discord to remove the bot before rejoining and the two are indistinguishable
-when the event arrives.
+A move to a different channel is not the same.
+It ends the recording immediately.
+A removal from the channel waits like a lost network, because py-cord removes
+the bot from the channel before each reconnection.
+Stenos cannot tell the two events apart.
 
-Setting this to `0` therefore leaves a kicked recording running too, since
-nothing else ends one.
-
----
-
-## Output
+If you set this to `0`, a recording also continues after a person removes the
+bot.
 
 ### `MAX_OUTAGE`
 
 *Default: `900` seconds. `0` removes the limit.*
 
-Longest a recording waits through an outage that py-cord is still trying to
-recover from.
+The longest time that a recording waits while py-cord tries to connect again.
 
-The two limits answer different questions. `DISCONNECT_GRACE` answers a
-connection that is simply gone, and starts counting once py-cord has stopped
-trying. This one bounds a reconnect that never succeeds, and counts from the
-moment the connection went down.
+`DISCONNECT_GRACE` starts when py-cord stops its attempts.
+`MAX_OUTAGE` starts when the connection goes down, and limits a reconnection
+that never succeeds.
+Without it, a host with no network keeps a recording open while py-cord tries
+again and again.
+Fifteen minutes is longer than the restart of a router.
 
-Without it a host whose network never comes back would hold a recording open
-for as long as py-cord kept retrying, reporting a call in progress that is
-receiving nothing. Fifteen minutes comfortably outlasts a router restart, which
-is the outage worth surviving.
+Set it to `0` to wait while py-cord tries.
 
-Set it to `0` to wait for as long as py-cord keeps trying.
+---
+
+## Output
 
 ### `OUTPUT_DIR`
 
 *Default: `transcripts`.*
 
-Where the `.txt` transcript and its `.json` sidecar are written. Created if it
-does not exist.
+Stenos writes the `.txt` transcript and its `.json` sidecar here.
+It makes the directory if the directory does not exist.
 
-A relative path is relative to the working directory the bot was started from,
-which is the natural place for a run started by hand and rarely what a service
-wants; give one an absolute path. A leading `~` is expanded.
+A relative path starts at the working directory.
+Give an absolute path to a service.
+Stenos expands a `~` at the start.
 
 ### `KEEP_AUDIO`
 
 *Default: `false`.*
 
-Write the recorded audio to `OUTPUT_DIR` alongside the transcript, one WAV per
-participant, named `<stem>-<speaker>-<user id>.wav`.
+Stenos writes the audio to `OUTPUT_DIR` next to the transcript, one WAV file
+for each speaker, with the name `<stem>-<speaker>-<user id>.wav`.
 
-Each file is laid out on the call's timeline, with silence filling the gaps
-between that participant's segments, so an offset in the transcript is the same
-offset in the file and the sidecar indexes straight into it. That is what makes
-the audio worth keeping: a line can be checked against what it came from, a
-model can be compared against another on the same recording, and a
-misattribution can be settled by listening.
+Each file is on the timeline of the call, with silence between the segments
+of that speaker.
+Thus a time in the transcript is the same time in the file.
+You can check a line against its audio, compare two models on the same
+recording, and listen to find a wrong speaker.
 
-The audio is 16 kHz mono, which is what a model reads, so each participant
-costs about 115 MB per hour of call. It is written after the transcript, and a
-failure to write it never costs the transcript.
+The audio is 16 kHz mono.
+Each speaker uses about 115 MB for one hour of call.
+Stenos writes the audio after the transcript.
+If it cannot write the audio, the transcript stays.
 
-Accepts `true`, `1`, `yes`, `on` and their negatives, in any case.
+Stenos accepts `true`, `1`, `yes`, `on`, and the opposites, with any case.
 
 ---
 
@@ -240,24 +250,22 @@ Accepts `true`, `1`, `yes`, `on` and their negatives, in any case.
 
 ### `OPUS_LIBRARY_PATH`
 
-*Default: unset.*
+*Default: not set.*
 
-The full path to libopus, for an installation the standard search does not
-find.
+The full path to libopus, when the usual search does not find it.
 
-Stenos already searches the Homebrew prefixes on macOS, the usual system paths
-on Linux, and its own payload when running as a frozen executable. This is the
-escape hatch for anything else. Confirm the result with `stenos --check`, which
-reports whether opus loaded.
+Stenos looks in the Homebrew directories on macOS, the usual system paths on
+Linux, and its own files in a standalone executable.
+Use this setting for a different location.
+`stenos --check` tells whether libopus loaded.
 
 ---
 
-## Where transcripts go
+## File names
 
-`OUTPUT_DIR` decides, defaulting to `transcripts/` beside the working
-directory. Files are named `stenos-<channel>-<timestamp>.txt` with a `.json`
-sidecar beside each one.
+Stenos writes `stenos-<channel>-<time>.txt` and a `.json` sidecar with the same
+name, in `OUTPUT_DIR`.
 
-The channel name is sanitised on every platform, so a channel called
-`voice: general <main>` produces `stenos-voice-general-main-20260801T161443Z.txt`
-rather than a path Windows rejects.
+Stenos makes the channel name safe on all platforms.
+A channel with the name `voice: general <main>` gives
+`stenos-voice-general-main-20260801T161443Z.txt`.
