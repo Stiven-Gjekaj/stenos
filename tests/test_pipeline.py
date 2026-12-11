@@ -11,6 +11,7 @@ import pytest
 
 from helpers import ScriptedClock
 from stenos import bot as bot_module
+from stenos import pipeline as pipeline_module
 from stenos.audio import Segment, write_speaker_wav
 from stenos.bot import RecordingResult, discard_audio, run_pipeline
 from stenos.config import Config
@@ -221,7 +222,7 @@ def test_a_transcript_survives_audio_that_cannot_be_written(
     def refuse(*args: object, **kwargs: object) -> Path:
         raise OSError("no space left on device")
 
-    monkeypatch.setattr(bot_module, "write_speaker_wav", refuse)
+    monkeypatch.setattr(pipeline_module, "write_speaker_wav", refuse)
     sink = build_sink(speech(0.0, 11))
 
     result = run_pipeline(
