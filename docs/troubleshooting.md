@@ -12,7 +12,7 @@ loaded.
 Most problems on this page show in its output.
 
 ```
-stenos 0.3.0 (frozen executable)
+stenos 1.0.0 (frozen executable)
 python           3.12.8 on Darwin arm64
 backend          auto resolves to mlx
 backend usable   True (installed)

@@ -8,9 +8,22 @@ From 0.3.0, each version is a semantic version, `MAJOR.MINOR.PATCH`.
 The sections before 0.3.0 use the old four part version `X.N.V.M`.
 One section is for one series of those versions.
 
-## 0.6.0 (unreleased)
+## 1.0.0 (2026-12-11)
 
-### Added
+The first stable release. It has the work that the roadmap planned as 0.3.0,
+0.4.0, 0.5.0, and 0.6.0. No release was made with those numbers.
+[docs/contract.md](docs/contract.md) lists what 1.0.0 promises: a minor
+release does not break the commands, the settings, the file names, or the
+sidecar format.
+
+**Not tested before this release:** a real call with two or more speakers
+(issue #4). The unit tests prove the timeline with packets that a test makes.
+[docs/live-test.md](docs/live-test.md) gives the steps for a real call. Please
+report the result in issue #4.
+
+### From the plan of 0.6.0
+
+#### Added
 
 - **Signed executables.** The release workflow signs and notarizes the macOS
   executable and signs the Windows executable, when the secrets exist.
@@ -22,9 +35,9 @@ One section is for one series of those versions.
   file names, and the sidecar format that 1.0.0 promises. A test compares it
   with the code.
 
-## 0.5.0 (unreleased)
+### From the plan of 0.5.0
 
-### Added
+#### Added
 
 - **JSON logs.** `--log-format json` writes one JSON object on each line. The
   main events have an `event` field, such as `transcript_written`. Issue #15.
@@ -33,14 +46,14 @@ One section is for one series of those versions.
 - **A benchmark.** `python -m stenos.benchmark` times each model on the same
   audio. Issue #12.
 
-### Changed
+#### Changed
 
 - `bot.py` is smaller. The offline pipeline, the progress reports, and the
   messages are in their own modules. `stenos.bot` still gives the same names.
 
-## 0.4.0 (unreleased)
+### From the plan of 0.4.0
 
-### Added
+#### Added
 
 - **`/record optout` and `/record optin`.** A person who opts out is not in
   any recording on any server. The sink keeps no audio of that person, and an
@@ -60,12 +73,12 @@ One section is for one series of those versions.
 - **Steps for a live test** with many speakers, in `docs/live-test.md`, for
   issue #4.
 
-## 0.3.0 (unreleased)
+### From the plan of 0.3.0
 
-The work of the 0.2.5 series is in this release.
+This part also has the work of the 0.2.5 series.
 No release was made with the number 0.2.5.
 
-### Added in 0.3.0
+#### Added
 
 - **The window can record.** Connect the bot, select a voice channel, and
   start and stop a recording. The table shows each live recording with its
@@ -77,7 +90,7 @@ No release was made with the number 0.2.5.
 - **Releases use semantic versions.** A person pushes a tag such as `v0.3.0`.
   `docs/releasing.md` gives the steps.
 
-### Fixed in 0.3.0
+#### Fixed
 
 - **`.env` comes from the working directory only.** Before, Stenos searched up
   from the folder of the package, so a source checkout gave its `.env` to each
@@ -90,7 +103,7 @@ No release was made with the number 0.2.5.
 - **`.env.example` lets the platform choose the backend.** It said `mlx`, which
   does not load on Windows, Linux, or in an executable.
 
-### Added
+#### Added
 
 - **There is a window.** `stenos --interface` opens it. It shows the
   transcripts already written, the recordings a crash left unfinished, and the
@@ -121,7 +134,7 @@ No release was made with the number 0.2.5.
   a recording whose connection is down reads differently from one that is up,
   which matters now that a recording continues through an outage.
 
-### Changed
+#### Changed
 
 - **Starting a recording no longer lives inside the slash command.** It was
   mixed with answering a Discord interaction, so nothing else could begin a
@@ -149,7 +162,7 @@ No release was made with the number 0.2.5.
   the other three ways a recording ends now says so, instead of reporting a
   call that has already been reported.
 
-### Fixed
+#### Fixed
 
 - **The quick start did not say the stable install was behind.** The scheme
   gives the `0.2` line one stable slot and `0.2.0` took it, so every release
