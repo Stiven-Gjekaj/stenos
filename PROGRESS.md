@@ -102,7 +102,9 @@ Each item has to be true. "Probably true" is not sufficient.
 - [ ] Stenos records and transcribes a call of one hour or more with two or
       more speakers on macOS, on Windows, and on Linux.
 - [ ] No open issue has the label `blocker`.
-- [ ] The newest release is the stable release.
+- [x] The newest release is the stable release: `v1.0.0`, published on
+      2026-12-11. It went out before the live test of issue #4, on the
+      decision of the owner.
 - [ ] A person checks each workaround in `upstream.py` against the newest
       py-cord. On 2026-12-11, the newest py-cord was 2.8.1, and Stenos still
       needs each repair.
