@@ -153,11 +153,9 @@ class Window:
         self.start_button = ttk.Button(pick, text="Start recording", command=self.start_recording)
         self.start_button.pack(side="left", padx=6)
 
-        columns = ("Channel", "State", "Time", "Speakers", "Memory")
-        self.live_rows = ttk.Treeview(frame, columns=columns, show="headings", height=6)
-        for column in columns:
-            self.live_rows.heading(column, text=column)
-            self.live_rows.column(column, anchor="w", width=140)
+        self.live_rows = _tree(
+            frame, ("Channel", "State", "Time", "Speakers", "Memory"), width=140, height=6
+        )
         self.live_rows.pack(fill="both", expand=True, pady=4)
 
         self.stop_button = ttk.Button(
@@ -223,21 +221,14 @@ class Window:
     def _table(self, tabs: ttk.Notebook, title: str, columns: tuple[str, ...]) -> ttk.Treeview:
         frame = ttk.Frame(tabs)
         tabs.add(frame, text=title)
-        table = ttk.Treeview(frame, columns=columns, show="headings")
-        for column in columns:
-            table.heading(column, text=column)
-            table.column(column, anchor="w", width=240)
+        table = _tree(frame, columns)
         table.pack(fill="both", expand=True)
         return table
 
     def _transcripts_tab(self, tabs: ttk.Notebook) -> None:
         frame = ttk.Frame(tabs)
         tabs.add(frame, text="Transcripts")
-        columns = ("Recording", "Length", "Speakers")
-        self.library_rows = ttk.Treeview(frame, columns=columns, show="headings")
-        for column in columns:
-            self.library_rows.heading(column, text=column)
-            self.library_rows.column(column, anchor="w", width=240)
+        self.library_rows = _tree(frame, ("Recording", "Length", "Speakers"))
         self.library_rows.pack(fill="both", expand=True)
         self.library_rows.bind("<Double-1>", lambda _event: self.open_transcript())
 
@@ -377,21 +368,13 @@ class Window:
     def _refresh_live(self) -> None:
         runner = self.runner
         live = live_recordings(runner.bot) if runner is not None and runner.ready else []
-        selected = self.live_rows.selection()
-        self.live_rows.delete(*self.live_rows.get_children())
+        rows: list[tuple[str, ...]] = []
         for item in live:
             state = "recording" if item.connected else "connection down"
             if item.spilling:
                 state += ", on disk"
-            self.live_rows.insert(
-                "",
-                "end",
-                iid=str(item.guild_id),
-                values=(item.channel, state, item.running_for, item.speakers, item.held),
-            )
-        keep = [iid for iid in selected if self.live_rows.exists(iid)]
-        if keep:
-            self.live_rows.selection_set(keep)
+            rows.append((item.channel, state, item.running_for, str(item.speakers), item.held))
+        self._fill(self.live_rows, rows, ids=[str(item.guild_id) for item in live])
 
     def _drain(self) -> None:
         """Show each message that work on another thread finished with."""
@@ -467,6 +450,19 @@ class Window:
     def run(self) -> int:
         self.root.mainloop()
         return 0
+
+
+def _tree(
+    parent: ttk.Frame, columns: tuple[str, ...], *, width: int = 240, height: int | None = None
+) -> ttk.Treeview:
+    """Make a table with a heading for each column."""
+    table = ttk.Treeview(parent, columns=columns, show="headings")
+    if height is not None:
+        table.configure(height=height)
+    for column in columns:
+        table.heading(column, text=column)
+        table.column(column, anchor="w", width=width)
+    return table
 
 
 def _library_rows(found: Library) -> list[tuple[str, ...]]:
