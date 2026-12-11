@@ -1,34 +1,21 @@
 name: release
 
-# Builds a standalone executable for each supported platform and attaches
-# them, with the installers and one checksum file, to a GitHub release.
+# This workflow builds a standalone executable for each supported platform.
+# It attaches the executables, the installers, and one checksum file to a draft
+# GitHub release.
 #
-# No wheel and no source distribution. Stenos is a program to run, not a
-# library to import, so those would be noise beside the executables.
+# A person starts a release. The person pushes a tag such as v0.3.0, or
+# v1.0.0-rc.1 for a pre-release. docs/releasing.md gives the steps.
 #
-# Tags are created only on a major, beta, or alpha version bump, never on the
-# commit counter. See the versioning section of the README.
+# There is no wheel and no source distribution here. Stenos is a program to
+# run, not a library to import.
 #
-# The workflow_call trigger exists because a tag pushed with the default
-# GITHUB_TOKEN does not start another workflow. tag.yml therefore calls this
-# workflow directly instead of relying on the tag event.
-#
-# workflow_dispatch is here so the whole build can be proven without creating a
-# tag. A tag is a public, permanent-looking thing to create by accident, and a
-# release workflow that can only be tested by tagging gets tested in
-# production. On a manual run with no tag everything runs except the one step
-# that creates the release, so the download, the checksums, and the note
-# extraction are all proven and the archives are left as workflow artifacts.
+# workflow_dispatch builds everything without a tag. Then no release is made,
+# and the archives stay as workflow artifacts. Use it to test this workflow.
 
 on:
   push:
     tags: ["v*"]
-  workflow_call:
-    inputs:
-      tag:
-        description: Tag to release
-        required: true
-        type: string
   workflow_dispatch:
     inputs:
       tag:
@@ -54,9 +41,16 @@ jobs:
           set -euo pipefail
           tag="${{ inputs.tag }}"
           [ -n "$tag" ] || tag="${GITHUB_REF#refs/tags/}"
+          # A tag is a semantic version: v1.2.3, or v1.2.3-rc.1 for a
+          # pre-release. Python writes the same pre-release as 1.2.3rc1.
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "tag $tag is not vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rc.N" >&2
+            exit 1
+          fi
+          expected=$(echo "${tag#v}" | sed -E 's/-alpha\./a/; s/-beta\./b/; s/-rc\./rc/')
           packaged=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
-          if [ "$tag" != "v$packaged" ]; then
-            echo "tag $tag does not match pyproject version $packaged" >&2
+          if [ "$expected" != "$packaged" ]; then
+            echo "tag $tag needs version $expected in pyproject.toml, which has $packaged" >&2
             exit 1
           fi
 
@@ -239,10 +233,8 @@ jobs:
             tag="${GITHUB_REF#refs/tags/}"
           fi
 
-          # A manual run with no tag has no release to name, so the notes are
-          # read for the packaged version instead. That exercises the
-          # extraction and reports whether the section a release of this commit
-          # would need is actually present.
+          # A manual run with no tag reads the notes for the packaged version.
+          # This tests the extraction before a real release needs it.
           if [ -n "$tag" ]; then
             version="${tag#v}"
           else
@@ -250,48 +242,27 @@ jobs:
             echo "No tag given. Reading notes for the packaged version ${version}."
           fi
 
-          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "version '$version' is not X.N.V.M, so the release cannot be named" >&2
+          # The changelog has one section for each release, such as
+          # "## 1.0.0 (2027-01-15)". A pre-release of 1.0.0 uses that section.
+          base=$(echo "$version" | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || true)
+          if [ -z "$base" ]; then
+            echo "version '$version' is not a semantic version" >&2
             exit 1
           fi
 
-          # A release covers an alpha series rather than a single commit: every
-          # commit sharing an X.N.V belongs to it. The series is what the
-          # release is named and what the changelog is keyed on, so the commit
-          # counter is dropped here.
-          series="${version%.*}"
-
-          # Which component last moved decides what the release is called. See
-          # the versioning section of the README.
-          IFS=. read -r _ beta alpha <<< "$series"
-          if [ "${alpha:-0}" != "0" ]; then
-            label="Alpha"
-          elif [ "${beta:-0}" != "0" ]; then
-            label="Beta"
-          else
-            label="Release"
-          fi
-          echo "label=$label" >> "$GITHUB_ENV"
-
-          # An alpha is a pre-release. Marking it makes the distinction one
-          # GitHub itself records, so the version badges resolve without anyone
-          # having to remember to tick a box.
-          if [ "$label" = "Alpha" ]; then
+          # A tag with a pre-release part makes a pre-release on GitHub.
+          if [ "$version" != "$base" ]; then
             echo "prerelease=--prerelease" >> "$GITHUB_ENV"
           else
             echo "prerelease=" >> "$GITHUB_ENV"
           fi
           notes="${RUNNER_TEMP}/release-notes.md"
 
-          # Each . becomes [.] rather than being escaped with a backslash,
-          # because awk implementations disagree about a backslash in a gsub
-          # replacement. Left as a metacharacter, 0.1.1 would also match a
-          # heading ## 0111.
-          #
-          # The series has to be followed by a space or the end of the line, so
-          # a release of 0.1.1 does not take the 0.1.1-rc section.
+          # Each dot becomes [.], so 0.3.0 does not match a heading "## 0x3x0".
+          # The version must have a space, a parenthesis, or the end of the
+          # line after it, so 1.0.0 does not take the section of 1.0.01.
           if [ -f CHANGELOG.md ]; then
-            awk -v v="$series" '
+            awk -v v="$base" '
               BEGIN { gsub(/\./, "[.]", v); heading = "^## " v "([ \t(]|$)" }
               $0 ~ heading { inside = 1; next }
               inside && /^## / { exit }
@@ -301,17 +272,13 @@ jobs:
             : > "$notes"
           fi
 
-          # A heading with nothing under it is worth no more than no heading, so
-          # this asks for content rather than for a file with bytes in it.
-          # grep is avoided: it exits 1 when it matches nothing, and set -e
-          # would end the job at the point the fallback is meant to run.
           if [ -n "$(tr -d '[:space:]' < "$notes")" ]; then
-            echo "Notes for ${series} read from CHANGELOG.md ($(wc -l < "$notes") lines)."
+            echo "Notes for ${base} read from CHANGELOG.md ($(wc -l < "$notes") lines)."
           else
-            echo "No '## ${series}' section in CHANGELOG.md. Falling back to generated notes."
+            echo "No '## ${base}' section in CHANGELOG.md. Falling back to generated notes."
           fi
           echo "tag=$tag" >> "$GITHUB_ENV"
-          echo "series=$series" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_ENV"
           echo "notes=$notes" >> "$GITHUB_ENV"
 
       # A draft, not a published release. Publishing is a person's decision:
@@ -336,7 +303,7 @@ jobs:
 
           gh release create "$tag" \
             --repo "${GITHUB_REPOSITORY}" \
-            --title "$label v$series" \
+            --title "Stenos $version" \
             "${body[@]}" \
             --draft \
             ${prerelease} \

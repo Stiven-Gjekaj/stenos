@@ -9,7 +9,7 @@ _One timestamped, speaker-attributed transcript. No audio leaves the machine_
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%20to%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11 to 3.13"/>
   <img src="https://img.shields.io/badge/dependencies-4_direct-007ec6?style=for-the-badge" alt="Four direct runtime dependencies"/>
-  <img src="https://img.shields.io/badge/tests-740_passing-427819?style=for-the-badge" alt="740 tests passing"/>
+  <img src="https://img.shields.io/badge/tests-741_passing-427819?style=for-the-badge" alt="741 tests passing"/>
 </p>
 
 <p align="center">
@@ -429,7 +429,7 @@ becomes text, and text becomes one ordered transcript.
 | **Interface** | window.py | 182 | Draws it, and imports tkinter where nothing else has to |
 | **Commands** | bot.py | 1661 | Slash commands, session state, the offline pipeline, and the CLI |
 | **Configuration** | config.py | 343 | Validated environment parsing and platform-aware backend resolution |
-| **Total** | **14 files** | **5799** | Plus 8877 lines of tests |
+| **Total** | **14 files** | **5799** | Plus 8852 lines of tests |
 
 ```
 src/stenos/      the bot (sink, transport, audio, transcription, output, commands)

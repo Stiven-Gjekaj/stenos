@@ -1,14 +1,17 @@
 # Changelog
 
-All notable changes to Stenos are recorded here. The format is based on
-Keep a Changelog (https://keepachangelog.com).
+This file records each notable change to Stenos.
+The format follows Keep a Changelog (https://keepachangelog.com).
 
-Versions have four components, `X.N.V.M`, described in the versioning section
-of the [README](README.md). A release covers a whole series: every commit
-sharing an `X.N.V` belongs to it, and the tag is cut at the last of them. The
-sections below are therefore headed by the series rather than by one version.
+From 0.3.0, each version is a semantic version, `MAJOR.MINOR.PATCH`.
+[docs/releasing.md](docs/releasing.md) tells how to make a release.
+The sections before 0.3.0 use the old four part version `X.N.V.M`.
+One section is for one series of those versions.
 
-## 0.2.5
+## 0.3.0 (unreleased)
+
+The work of the 0.2.5 series is in this release.
+No release was made with the number 0.2.5.
 
 ### Added
 
