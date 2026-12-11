@@ -100,3 +100,10 @@ def test_the_example_names_the_model_default() -> None:
 
 def test_the_example_output_directory_matches_the_default() -> None:
     assert Path(settings_shown()["OUTPUT_DIR"]) == settings.DEFAULT_OUTPUT_DIR
+
+
+def test_the_example_lets_the_platform_choose_the_backend() -> None:
+    # The example said mlx. A person who copied it on Windows or Linux, or into
+    # the folder of an executable that carries faster-whisper, asked for a
+    # backend that could not load.
+    assert settings_shown()["WHISPER_BACKEND"] == settings.BACKEND_AUTO
