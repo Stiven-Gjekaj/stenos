@@ -8,8 +8,6 @@ _One timestamped, speaker-attributed transcript. No audio leaves the machine_
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%20to%203.13-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11 to 3.13"/>
-  <img src="https://img.shields.io/badge/dependencies-4_direct-007ec6?style=for-the-badge" alt="Four direct runtime dependencies"/>
-  <img src="https://img.shields.io/badge/tests-743_passing-427819?style=for-the-badge" alt="743 tests passing"/>
 </p>
 
 <p align="center">
@@ -415,21 +413,20 @@ degrades both the transcription and the voice connection.
 Packets become timestamped segments, segments become 16 kHz mono audio, audio
 becomes text, and text becomes one ordered transcript.
 
-| Stage | File | Lines | Responsibility |
-| --- | --- | --- | --- |
-| **Receiving** | sink.py | 579 | Places packets on the media clock they carry and splits segments on silence; loads libopus |
-| **Transport** | voice.py | 200 | Reads the end-to-end encryption state a voice connection negotiated |
-| **Transport** | upstream.py | 861 | Repairs the py-cord 2.8.1 defects that lose received audio or end a recording, when they are present |
-| **Conversion** | audio.py | 508 | Downmixes and resamples to 16 kHz mono, discarding fragments too short to carry speech |
-| **Verification** | integrity.py | 116 | Separates a recording that captured nothing from a call in which nobody spoke |
-| **Transcription** | transcribe.py | 444 | Backend protocol, mlx and faster-whisper implementations, and the segment loop |
-| **Output** | transcript.py | 303 | Merges, orders, and writes the transcript and its sidecar portably |
-| **Output** | spill.py | 345 | Holds a recording that outgrew memory on disk, and reads back one a crash left behind |
-| **Interface** | interface.py | 231 | Derives what the graphical interface shows, with nothing drawn |
-| **Interface** | window.py | 182 | Draws it, and imports tkinter where nothing else has to |
-| **Commands** | bot.py | 1661 | Slash commands, session state, the offline pipeline, and the CLI |
-| **Configuration** | config.py | 347 | Validated environment parsing and platform-aware backend resolution |
-| **Total** | **14 files** | **5803** | Plus 8874 lines of tests |
+| Stage | File | Responsibility |
+| --- | --- | --- |
+| **Receiving** | sink.py | Places packets on the media clock they carry and splits segments on silence; loads libopus |
+| **Transport** | voice.py | Reads the end-to-end encryption state a voice connection negotiated |
+| **Transport** | upstream.py | Repairs the py-cord 2.8.1 defects that lose received audio or end a recording, when they are present |
+| **Conversion** | audio.py | Downmixes and resamples to 16 kHz mono, discarding fragments too short to carry speech |
+| **Verification** | integrity.py | Separates a recording that captured nothing from a call in which nobody spoke |
+| **Transcription** | transcribe.py | Backend protocol, mlx and faster-whisper implementations, and the segment loop |
+| **Output** | transcript.py | Merges, orders, and writes the transcript and its sidecar portably |
+| **Output** | spill.py | Holds a recording that outgrew memory on disk, and reads back one a crash left behind |
+| **Interface** | interface.py | Derives what the graphical interface shows, with nothing drawn |
+| **Interface** | window.py | Draws it, and imports tkinter where nothing else has to |
+| **Commands** | bot.py | Slash commands, session state, the offline pipeline, and the CLI |
+| **Configuration** | config.py | Validated environment parsing and platform-aware backend resolution |
 
 ```
 src/stenos/      the bot (sink, transport, audio, transcription, output, commands)
