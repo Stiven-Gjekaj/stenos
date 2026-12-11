@@ -215,3 +215,25 @@ def test_a_setting_that_is_not_a_finite_number_is_refused(key: str, value: str) 
 def test_the_disconnect_grace_is_refused_the_same_way() -> None:
     with pytest.raises(ConfigError, match="finite"):
         load_config(MINIMAL_ENV | {"DISCONNECT_GRACE": "nan"})
+
+
+def test_the_env_file_comes_from_the_working_directory(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    (tmp_path / ".env").write_text("DISCORD_TOKEN=from-the-working-directory\n", encoding="utf-8")
+
+    assert load_config().discord_token == "from-the-working-directory"
+
+
+def test_no_env_file_in_the_working_directory_means_no_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # The source checkout can have a .env file of its own. A run from another
+    # directory must not read it.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+
+    with pytest.raises(ConfigError):
+        load_config()

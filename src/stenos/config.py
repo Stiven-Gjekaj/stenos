@@ -311,10 +311,14 @@ def load_config(env: Mapping[str, str] | None = None, *, use_dotenv: bool = True
 
     Passing an explicit mapping keeps tests independent of the ambient
     environment and of any .env file present in the working directory.
+
+    The .env file comes from the working directory only. A bare
+    ``load_dotenv()`` searches up from the directory of this module, so it
+    found the .env file of a source checkout from any working directory.
     """
     if env is None:
         if use_dotenv:
-            load_dotenv()
+            load_dotenv(Path.cwd() / ".env")
         env = os.environ
 
     token = _lookup(env, "DISCORD_TOKEN")
