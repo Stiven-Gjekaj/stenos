@@ -12,18 +12,11 @@ from typing import Any
 
 import pytest
 
-from stenos.bot import (
-    RecordingResult,
-    RecordingSession,
-    build_bot,
-    combine_progress,
-    describe_environment,
-    describe_result,
-    discord_progress,
-    format_duration,
-    main,
-)
+from stenos.bot import RecordingSession, build_bot, describe_environment, main
 from stenos.config import Config, load_config
+from stenos.messages import describe_result, format_duration
+from stenos.pipeline import RecordingResult
+from stenos.progress import combine_progress, discord_progress
 from stenos.sink import TimestampedSink
 from stenos.transcript import TranscriptLine
 

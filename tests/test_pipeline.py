@@ -13,8 +13,8 @@ from helpers import ScriptedClock
 from stenos import bot as bot_module
 from stenos import pipeline as pipeline_module
 from stenos.audio import Segment, write_speaker_wav
-from stenos.bot import RecordingResult, discard_audio, run_pipeline
 from stenos.config import Config
+from stenos.pipeline import RecordingResult, discard_audio, run_pipeline
 from stenos.sink import BYTES_PER_SECOND, TimestampedSink
 from stenos.transcribe import MockBackend
 

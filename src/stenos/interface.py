@@ -20,8 +20,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .bot import RecordingSession, StenosBot, format_duration
+from .bot import RecordingSession, StenosBot
 from .config import Config, load_config
+from .messages import format_duration
 from .spill import SPILL_SUFFIX, partial_recordings, read_spill
 
 __all__ = [

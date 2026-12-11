@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from stenos.bot import run_pipeline
 from stenos.config import Config
+from stenos.pipeline import run_pipeline
 from stenos.sink import BYTES_PER_SECOND, TimestampedSink
 from stenos.transcribe import MockBackend
 

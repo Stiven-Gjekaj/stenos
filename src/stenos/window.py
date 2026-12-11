@@ -41,6 +41,7 @@ from .interface import (
     setting_values,
     voice_channels,
 )
+from .messages import format_duration
 from .runner import BotRunner, RunnerError
 
 __all__ = ["Window", "run"]
@@ -470,19 +471,13 @@ class Window:
 
 def _library_rows(found: Library) -> list[tuple[str, ...]]:
     return [
-        (item.title, _length(item.duration), ", ".join(item.speakers) or "nobody named")
+        (item.title, format_duration(item.duration), ", ".join(item.speakers) or "nobody named")
         for item in found.transcripts
     ]
 
 
 def _unfinished_rows(found: Library) -> list[tuple[str, ...]]:
     return [(item.summary, str(item.directory.name)) for item in found.unfinished]
-
-
-def _length(duration: float) -> str:
-    from .bot import format_duration
-
-    return format_duration(duration)
 
 
 def run(config: Config) -> int:
