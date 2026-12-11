@@ -12,7 +12,7 @@ loaded.
 Most problems on this page show in its output.
 
 ```
-stenos 1.0.0 (frozen executable)
+stenos 1.0.0 (installation)
 python           3.12.8 on Darwin arm64
 backend          auto resolves to mlx
 backend usable   True (installed)
@@ -35,12 +35,12 @@ receive          py-cord 2.8.1, sink contract adapted to its rewritten receive p
 receive repair   applied (py-cord discarded unencrypted audio and mishandled the packet extension)
 decode repair    applied
 handoff repair   applied
-certificates     system default
+certificates     .venv/lib/python3.12/site-packages/certifi/cacert.pem
 interface        available
 ```
 
-The last six lines give the state of the voice transport, and the py-cord
-repairs that this installation needs.
+The five lines from `encryption` to `handoff repair` give the state of the
+voice transport, and the py-cord repairs that this installation needs.
 `not needed` means that the installed py-cord does not have that fault.
 It does not mean that the repair failed.
 
