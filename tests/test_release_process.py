@@ -174,7 +174,10 @@ def test_signing_comes_before_the_executable_is_packaged() -> None:
 
 def test_pypi_waits_for_a_person_to_publish_the_release() -> None:
     # An upload to PyPI cannot be undone. A draft is not a decision.
-    assert triggers("pypi.yml") == {"release": {"types": ["published"]}}
+    on = triggers("pypi.yml")
+    assert on["release"] == {"types": ["published"]}
+    assert set(on) == {"release", "workflow_dispatch"}
+    assert on["workflow_dispatch"]["inputs"]["tag"]["required"] is True
     job = workflow("pypi.yml")["jobs"]["publish"]
 
     assert job["if"] == "vars.PUBLISH_PYPI == 'true'"
