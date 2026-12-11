@@ -1,62 +1,55 @@
-"""Repairs for defects in the installed py-cord, applied only when present.
+"""Repairs for faults in the installed py-cord.
 
-Two defects in py-cord 2.8.1 sit between a voice packet and the decoder, and
-between them they account for every packet on a real call.
+Each repair applies only when its fault is present.
 
-The first discards received audio when no end to end encryption session exists.
-``PacketDecryptor.decrypt_rtp`` performs the transport decryption into a local,
-enters the DAVE branch only when a session is present and ready, and then
-returns ``packet.decrypted_data``, which nothing outside that branch ever
-assigns. The caller reads back ``None`` and drops the packet, logging below the
-default level. On a call carrying no encryption the result is a recording that
-captured nothing.
+py-cord 2.8.1 has two faults between a voice packet and the decoder. Together,
+they affect each packet of a real call.
 
-The second removes the RTP header extension twice on a call that does carry
-encryption, which is now every voice call. The transport decryption already
-removes it: ``_decrypt_rtp_aead_xchacha20_poly1305_rtpsize`` computes the offset
-with ``update_extended_header``, discards that offset, and slices a constant
-eight bytes instead, which is right only when the sender wrote exactly two
-extension words. ``decrypt_rtp`` then applies the offset a second time, to the
-opus frame DAVE just returned. A packet carrying two extension words loses the
-first eight bytes of its audio and the decoder rejects the remainder as a
-corrupted stream. A packet carrying any other number loses the wrong bytes
-before DAVE sees it, fails to decrypt, and is replaced with opus silence. There
-is no extension size for which the audio survives, which is why a recording made
-against a stock 2.8.1 is silence interrupted by decode failures.
+Fault 1 drops received audio when no end-to-end encryption session exists.
+``PacketDecryptor.decrypt_rtp`` decrypts the transport layer into a local
+variable. It enters the DAVE branch only when a session exists and is ready.
+Then it returns ``packet.decrypted_data``, which only that branch sets. The
+caller gets ``None`` and drops the packet. On a call with no encryption, the
+recording has no audio.
 
-Each repair is confined to what it fixes. The first touches only the one state
-in which no encryption can have been applied, so there is no question of handing
-still encrypted bytes to the decoder: a connection with no session at all. The
-second changes which bytes are removed, never whether decryption happens. Every
-other state keeps py-cord's behaviour exactly, including the silence
-substitution for a packet that fails to decrypt.
+Fault 2 removes the RTP header extension two times on a call with encryption.
+All voice calls now have encryption. The transport decryption removes the
+extension first: ``_decrypt_rtp_aead_xchacha20_poly1305_rtpsize`` calculates
+the offset with ``update_extended_header``, ignores it, and removes eight
+bytes. That is correct only when the extension has two words. Then
+``decrypt_rtp`` removes the offset again, from the opus frame that DAVE
+returned. With two extension words, the frame loses its first eight bytes and
+the decoder refuses it. With a different number of words, the wrong bytes go
+to DAVE, the decryption fails, and opus silence replaces the frame. Thus a
+recording with py-cord 2.8.1 has only silence and decode failures.
 
-Whether to apply either is decided by running the decryptor, not by comparing
-version numbers. A py-cord that returns the payload intact is left alone, so
-these become inert the moment the defects are fixed upstream rather than needing
-to be noticed and removed.
+Each repair changes only its fault. Repair 1 changes only the state with no
+session, where no end-to-end encryption can apply. Thus encrypted bytes never
+go to the decoder. Repair 2 changes which bytes are removed, not whether the
+decryption occurs. All other states keep the py-cord behaviour, also the
+silence for a packet that does not decrypt.
 
-A third defect sits after the decoder rather than before it. ``_decode_packet``
-turns the payload into linear audio and then hands that audio to
-``dave.decrypt`` whenever the session reports the speaker as passthrough, which
-is a second decryption of something that stopped being ciphertext two steps
-earlier. It either corrupts the audio or raises inside the router thread, which
-ends the recording. Passthrough follows a DAVE downgrade, reset, or transition
-recovery, so in practice it follows somebody joining or leaving the channel.
+A probe runs the decryptor to decide each repair. The version number does not
+decide. When py-cord fixes a fault, the probe finds no fault, and the repair
+does not apply.
 
-A fourth sits in front of both, in the jitter buffer. ``_get_next_packet``
-flushes the whole buffer the first time the next packet is out of order,
-returns the earliest of them, and drops the rest, having already advanced the
-buffer's idea of what it has transmitted past all of them. Since the buffer is
-polled with no timeout this fires at the first sign of a gap rather than after
-any wait, and the likeliest place for a gap is where a stream starts. The
-dropped packets are held and handed out one per call instead.
+Fault 3 is after the decoder. ``_decode_packet`` decodes the payload to linear
+audio. When the session marks the speaker as passthrough, it then gives that
+audio to ``dave.decrypt``. The audio is not ciphertext at that point. The
+result is bad audio, or an exception in the router thread that ends the
+recording. Passthrough starts after a DAVE downgrade, reset, or transition
+recovery, thus usually when a person joins or leaves the channel.
 
-Three smaller things live here for the same reason. A packet that will not
-decode is skipped rather than allowed to end the recording. The router thread is
-stopped from reporting its own stop as an error. And py-cord is stopped from
-telling the user that reception cannot work at the moment it does, and from
-logging an ordinary RTCP sender report as a surprise several times a minute.
+Fault 4 is in the jitter buffer. When the next packet is out of order,
+``_get_next_packet`` flushes the full buffer, returns the first packet, and
+drops the others. The buffer has no timeout, so this occurs at the first gap,
+and a gap usually occurs where a stream starts. The repair keeps the dropped
+packets and returns one for each call.
+
+This module also has three smaller changes. A packet that does not decode is
+skipped and does not end the recording. The router thread does not report its
+own stop as an error. py-cord does not warn that reception is broken after the
+repair, and does not log each RTCP sender report.
 """
 
 from __future__ import annotations
