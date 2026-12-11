@@ -1888,3 +1888,38 @@ async def test_the_live_view_reads_a_real_recording(tmp_path: Path) -> None:
     assert live[0].speakers == 1
     assert live[0].held_bytes > 0
     assert live[0].connected is True
+
+
+# start_announced is the one path that the slash command and the window share.
+
+
+class RefusingChannel:
+    """A text channel that the bot cannot post to."""
+
+    async def send(self, content: str, file: Any = None) -> None:
+        raise RuntimeError("Missing Permissions")
+
+
+async def test_a_start_with_no_command_announces_in_the_text_channel(tmp_path: Path) -> None:
+    bot = make_bot(tmp_path)
+    channel = FakeVoiceChannel(2, "general", [])
+    text = FakeTextChannel()
+
+    session = await bot.start_announced(channel, text_channel=text, guild=FakeGuild(1))
+
+    assert text.sent == [(bot_module.announcement("general"), None)]
+    assert bot.sessions[1] is session
+
+
+async def test_a_start_that_cannot_be_announced_raises_and_leaves_nothing(
+    tmp_path: Path,
+) -> None:
+    bot = make_bot(tmp_path)
+    channel = FakeVoiceChannel(2, "general", [])
+
+    with pytest.raises(bot_module.RecordingError, match="did not start"):
+        await bot.start_announced(channel, text_channel=RefusingChannel(), guild=FakeGuild(1))
+
+    assert bot.sessions == {}
+    assert channel.voice_client.recording is False
+    assert channel.voice_client.disconnected is True

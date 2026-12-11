@@ -75,9 +75,11 @@ from .voice import PYCORD_RECEIVE_ISSUE, dave_state, dave_support, receive_suppo
 __all__ = [
     "BUFFER_CHECK_SECONDS",
     "PROGRESS_INTERVAL",
+    "RecordingError",
     "RecordingResult",
     "RecordingSession",
     "StenosBot",
+    "announcement",
     "build_bot",
     "combine_progress",
     "describe_environment",
@@ -905,6 +907,39 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
 
         return session
 
+    async def start_announced(
+        self,
+        channel: Any,
+        *,
+        text_channel: Any,
+        guild: Any = None,
+        announce_to: Any = None,
+    ) -> RecordingSession:
+        """Join a channel, announce the recording, and keep it.
+
+        The slash command and the window both start a recording this way.
+        ``announce_to`` gets the announcement. It is the interaction of a slash
+        command, or the text channel when nobody used a command.
+
+        Recording law is different in each country, and a silent recording is
+        never the intent. Thus a recording that the bot cannot announce does
+        not start. This raises ``RecordingError`` in that case too.
+        """
+        session = await self.begin_recording(channel, text_channel=text_channel, guild=guild)
+        destination = announce_to if announce_to is not None else text_channel
+        if not await _reply(destination, announcement(session.channel_name), None):
+            log.warning(
+                "Could not announce the recording in %s, so it was not started.",
+                session.channel_name,
+            )
+            await self.abandon_recording(session)
+            raise RecordingError(
+                f"Could not post the announcement for {session.channel_name}, "
+                f"so the recording did not start."
+            )
+        self.keep_recording(session)
+        return session
+
     def keep_recording(self, session: RecordingSession) -> None:
         """Register a recording that has been announced, so it can be stopped."""
         self.sessions[session.guild_id] = session
@@ -1139,32 +1174,14 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
         await ctx.defer()
 
         try:
-            session = await bot.begin_recording(
+            await bot.start_announced(
                 channel,
                 text_channel=ctx.channel,
                 guild=getattr(ctx, "guild", None),
+                announce_to=ctx.followup,
             )
         except RecordingError as refused:
             await _reply(ctx.followup, str(refused), None)
-            return
-
-        # Announced unconditionally and non-ephemerally. Recording law varies
-        # by jurisdiction and silent recording is never the intent, so a
-        # recording that cannot say it has started does not start.
-        announced = await _reply(
-            ctx.followup,
-            f"Recording {channel.name}. Every participant is recorded separately "
-            f"and transcribed locally when the recording stops.",
-            None,
-        )
-        if not announced:
-            log.warning(
-                "Could not announce the recording in %s, so it was not started.", channel.name
-            )
-            await bot.abandon_recording(session)
-            return
-
-        bot.keep_recording(session)
 
     @group.command(name="stop", description="Stop recording and post the transcript")
     async def record_stop(ctx: discord.ApplicationContext) -> None:
@@ -1232,6 +1249,14 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
         )
 
     return group
+
+
+def announcement(channel_name: str) -> str:
+    """The message that tells a channel that a recording started."""
+    return (
+        f"Recording {channel_name}. Every participant is recorded separately "
+        f"and transcribed locally when the recording stops."
+    )
 
 
 def _on_recording_finished(exception: BaseException | None = None) -> None:
