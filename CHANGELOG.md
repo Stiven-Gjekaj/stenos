@@ -13,6 +13,28 @@ One section is for one series of those versions.
 The work of the 0.2.5 series is in this release.
 No release was made with the number 0.2.5.
 
+### Added in 0.3.0
+
+- **The window can record.** Connect the bot, select a voice channel, and
+  start and stop a recording. The table shows each live recording with its
+  time, speakers, memory, and connection.
+- **The window opens transcripts and transcribes audio files.**
+- **The window edits the settings** and saves them to `.env`. It refuses a
+  wrong value with the same message that Stenos gives at start, and it keeps
+  the comments of the file.
+- **Releases use semantic versions.** A person pushes a tag such as `v0.3.0`.
+  `docs/releasing.md` gives the steps.
+
+### Fixed in 0.3.0
+
+- **`.env` comes from the working directory only.** Before, Stenos searched up
+  from the folder of the package, so a source checkout gave its `.env` to each
+  run from any folder.
+- **`--transcribe`, `--recover`, and `--interface` work without a token.**
+  Before, they stopped with "DISCORD_TOKEN is required".
+- **`.env.example` lets the platform choose the backend.** It said `mlx`, which
+  does not load on Windows, Linux, or in an executable.
+
 ### Added
 
 - **There is a window.** `stenos --interface` opens it. It shows the

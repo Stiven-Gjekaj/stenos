@@ -31,6 +31,7 @@ command handlers in `bot.py` know that Discord exists.
 | Output | `spill.py` | Keeps a large recording on disk, and reads back a recording that a crash left. |
 | Interface | `interface.py` | Calculates what the window shows. It draws nothing. |
 | Interface | `window.py` | Draws the window. Only this file imports tkinter. |
+| Interface | `runner.py` | Runs the bot on its own thread and event loop, beside the window. |
 | Commands | `bot.py` | The slash commands, the session state, the offline pipeline, and the command line. |
 | Settings | `config.py` | Reads and checks the settings, and selects the backend for the platform. |
 
@@ -339,8 +340,9 @@ once.
 
 ## The graphical interface
 
-Designed but not built. What it is written in, what it shows, and why it
-listens on no port are settled in [interface.md](interface.md). Everything it
+[interface.md](interface.md) gives the design and the state of the window.
+`runner.py` runs the bot on a second thread, so that Tk can have the main
+thread. Everything it
 drives is already a function taking values and returning values, which is the
 reason the seams above were built the way they were.
 

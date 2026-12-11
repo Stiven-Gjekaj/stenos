@@ -107,11 +107,9 @@ transcribing it so a second stop cannot transcribe the same call twice, and
 returns None when there is nothing recording rather than a sentence written for
 Discord.
 
-One thing it still inherits: it hands back a rendered message and a
-`discord.File`, which is what every existing caller wanted. An interface wants
-the transcript path and the speaker list, so `finish_recording` should
-eventually return the `RecordingResult` alongside the rendering. That is a
-small change and it is not made yet.
+`finish_recording` returns the `RecordingResult` next to the message and the
+attachment. Thus the window gets the transcript path and the speakers with no
+second run of the pipeline.
 
 ## What it is built out of
 
@@ -132,18 +130,33 @@ A damaged sidecar is listed with less on it rather than refusing the library,
 and a `.partial` directory this version cannot read is still offered, because
 something is there and somebody should be told.
 
-## The window as it stands
+## The window in 0.3.0
 
-`window.py`, added in `0.2.5.5`, draws three tabs: the transcripts already
-written, the recordings a crash left unfinished, and the settings in force. It
-can transcribe the unfinished ones, on a worker thread, because transcription
-takes minutes and doing it on the drawing thread would freeze the window for
-the whole of it, which reads as a crash.
+`stenos --interface` opens the window. It has a bar and five tabs.
 
-It is read only otherwise. Starting and stopping a recording needs the bot
-running in the same process as the loop that draws this, and integrating an
-asyncio loop with a Tk mainloop is a piece of design in its own right rather
-than something to attempt alongside the first window.
+- **The bar** shows the state of the bot and has a Connect button.
+  `runner.py` runs the bot on its own thread with its own event loop. Tk stays
+  on the main thread, as macOS requires. The window gives work to the bot
+  with `BotRunner.submit`, and reads the result from a queue on the next
+  refresh.
+- **Record** lists each voice channel that the bot can see, from
+  `voice_channels`. Start joins the channel with `start_announced`, the same
+  path as `/record start`. The announcement goes to the text chat of the
+  voice channel. The table shows each live recording, and Stop calls
+  `stop_and_report`.
+- **Transcripts** lists the library. A double click opens a transcript in the
+  usual application of the platform. "Transcribe audio files" calls
+  `transcribe_files` on a worker thread.
+- **Unfinished** lists the recordings that a crash left, and the button below
+  the tabs transcribes them.
+- **Settings** has a field for each setting. Save checks the values with
+  `check_settings`, which uses the same rules as `load_config`, and writes
+  them to `.env` in the working directory with `update_env_file`. The
+  comments in the file stay.
+
+The window opens without a Discord token, so a person can enter the token in
+the Settings tab. When a person closes the window during a recording, the
+window asks first, then finishes each recording before it closes.
 
 ## What this rules out
 
