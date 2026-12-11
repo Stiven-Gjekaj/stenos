@@ -17,10 +17,14 @@ thread puts a message in a queue, and the refresh on the main thread reads it.
 from __future__ import annotations
 
 import concurrent.futures
+import os
+import platform
 import queue
+import subprocess
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 from typing import Any
 
 from . import __version__
@@ -31,6 +35,7 @@ from .interface import (
     find_channel,
     library,
     live_recordings,
+    open_command,
     voice_channels,
 )
 from .runner import BotRunner, RunnerError
@@ -62,7 +67,7 @@ class Window:
         tabs = ttk.Notebook(self.root)
         tabs.pack(fill="both", expand=True, padx=8, pady=(0, 8))
         self._record_tab(tabs)
-        self.library_rows = self._table(tabs, "Transcripts", ("Recording", "Length", "Speakers"))
+        self._transcripts_tab(tabs)
         self.unfinished_rows = self._table(tabs, "Unfinished", ("Recording", "Held"))
         self._settings_tab(tabs)
 
@@ -221,6 +226,69 @@ class Window:
         table.pack(fill="both", expand=True)
         return table
 
+    def _transcripts_tab(self, tabs: ttk.Notebook) -> None:
+        frame = ttk.Frame(tabs)
+        tabs.add(frame, text="Transcripts")
+        columns = ("Recording", "Length", "Speakers")
+        self.library_rows = ttk.Treeview(frame, columns=columns, show="headings")
+        for column in columns:
+            self.library_rows.heading(column, text=column)
+            self.library_rows.column(column, anchor="w", width=240)
+        self.library_rows.pack(fill="both", expand=True)
+        self.library_rows.bind("<Double-1>", lambda _event: self.open_transcript())
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=6)
+        ttk.Button(buttons, text="Open", command=self.open_transcript).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Open the folder", command=self.open_folder).pack(side="left")
+        ttk.Button(buttons, text="Transcribe audio files...", command=self.transcribe_files).pack(
+            side="right", padx=6
+        )
+
+    def open_transcript(self) -> None:
+        selected = self.library_rows.selection()
+        if not selected:
+            self._say("Select a transcript to open.")
+            return
+        self._open(Path(selected[0]))
+
+    def open_folder(self) -> None:
+        self.config.output_dir.mkdir(parents=True, exist_ok=True)
+        self._open(self.config.output_dir)
+
+    def _open(self, path: Path) -> None:
+        command = open_command(path, platform.system())
+        try:
+            if command is None:
+                os.startfile(path)  # type: ignore[attr-defined]  # only on Windows
+            else:
+                subprocess.Popen(command)
+        except OSError as error:
+            self._say(f"Could not open {path}: {error}")
+
+    def transcribe_files(self) -> None:
+        """Ask for audio files, and transcribe them on a worker thread."""
+        names = filedialog.askopenfilenames(
+            title="Audio files, one for each speaker",
+            filetypes=[("WAV audio", "*.wav"), ("All files", "*")],
+        )
+        if not names:
+            return
+        paths = [Path(name) for name in names]
+        self._say(f"Transcribing {len(paths)} file(s). This can take some minutes...")
+
+        def work() -> None:
+            from .bot import transcribe_files
+
+            try:
+                result = transcribe_files(paths, self.config)
+            except Exception as error:
+                self._finished.put(f"Could not transcribe: {error.__class__.__name__}: {error}")
+                return
+            self._finished.put(f"Wrote {result.transcript_path}.")
+
+        threading.Thread(target=work, name="stenos-transcribe", daemon=True).start()
+
     def _settings_tab(self, tabs: ttk.Notebook) -> None:
         """The settings in force, read only."""
         frame = ttk.Frame(tabs)
@@ -245,7 +313,11 @@ class Window:
         self._refresh_live()
 
         found = library(self.config.output_dir)
-        self._fill(self.library_rows, _library_rows(found))
+        self._fill(
+            self.library_rows,
+            _library_rows(found),
+            ids=[str(item.transcript) for item in found.transcripts],
+        )
         self._fill(self.unfinished_rows, _unfinished_rows(found))
         self.recover_button.state(["!disabled"] if found.unfinished else ["disabled"])
         self.root.after(REFRESH_MS, self.refresh)
@@ -293,10 +365,19 @@ class Window:
     def _say(self, message: str) -> None:
         self.status.configure(text=message)
 
-    def _fill(self, table: ttk.Treeview, rows: list[tuple[str, ...]]) -> None:
+    def _fill(
+        self, table: ttk.Treeview, rows: list[tuple[str, ...]], ids: list[str] | None = None
+    ) -> None:
+        selected = table.selection()
         table.delete(*table.get_children())
-        for row in rows:
-            table.insert("", "end", values=row)
+        for index, row in enumerate(rows):
+            if ids is None:
+                table.insert("", "end", values=row)
+            else:
+                table.insert("", "end", iid=ids[index], values=row)
+        keep = [iid for iid in selected if table.exists(iid)]
+        if keep:
+            table.selection_set(keep)
 
     # Recovery.
 

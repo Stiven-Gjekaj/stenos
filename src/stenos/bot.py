@@ -96,6 +96,7 @@ __all__ = [
     "register_commands",
     "run_pipeline",
     "save_audio",
+    "transcribe_files",
 ]
 
 
