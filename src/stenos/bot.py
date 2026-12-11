@@ -89,6 +89,7 @@ __all__ = [
     "log_progress",
     "main",
     "output_state",
+    "prepare_voice",
     "recover",
     "register_commands",
     "run_pipeline",
@@ -1548,6 +1549,48 @@ def recover(config: Config) -> int:
     return 1 if failed else 0
 
 
+def prepare_voice() -> None:
+    """Make py-cord ready to receive voice, before the bot connects.
+
+    The command line and the window both start a bot, and both need the same
+    repairs in the same order. The order is important, so it is in one place.
+    """
+    if not ensure_opus():
+        log.warning(
+            "libopus could not be loaded, so received audio cannot be decoded. "
+            "Install it with brew install opus on macOS or libopus0 on Linux, "
+            "or set %s to its path.",
+            OPUS_PATH_VARIABLE,
+        )
+
+    # Before connecting. py-cord 2.8.1 loses received audio twice over, once on
+    # a call that carries no encryption and once on every call that does, which
+    # would otherwise produce a recording of silence. Applied only when that is
+    # what the installed version actually does.
+    apply_receive_repair()
+
+    # Before the tolerance below, which wraps the method this replaces. The
+    # other order would wrap the version being replaced, and the tolerance
+    # would go with it.
+    recover_decoded_audio()
+
+    # py-cord drops every buffered packet but one at the first sign of a
+    # sequence gap, which is most likely where a stream starts.
+    recover_flushed_packets()
+
+    # With reception repaired, what py-cord says about reception is out of date,
+    # and the traceback its router prints at the end of a working recording
+    # describes nothing that went wrong.
+    quieten_stale_receive_warning()
+    quieten_rtcp_reports()
+    tolerate_double_stop()
+
+    # Before connecting. Without a certificate list that exists on this
+    # machine, logging in fails at the TLS handshake with an error about a
+    # missing local issuer, which says nothing about the real cause.
+    certificate_bundle()
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Entry point for the stenos command."""
     parser = argparse.ArgumentParser(
@@ -1622,40 +1665,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             config.output_dir,
         )
 
-    if not ensure_opus():
-        log.warning(
-            "libopus could not be loaded, so received audio cannot be decoded. "
-            "Install it with brew install opus on macOS or libopus0 on Linux, "
-            "or set %s to its path.",
-            OPUS_PATH_VARIABLE,
-        )
-
-    # Before connecting. py-cord 2.8.1 loses received audio twice over, once on
-    # a call that carries no encryption and once on every call that does, which
-    # would otherwise produce a recording of silence. Applied only when that is
-    # what the installed version actually does.
-    apply_receive_repair()
-
-    # Before the tolerance below, which wraps the method this replaces. The
-    # other order would wrap the version being replaced, and the tolerance
-    # would go with it.
-    recover_decoded_audio()
-
-    # py-cord drops every buffered packet but one at the first sign of a
-    # sequence gap, which is most likely where a stream starts.
-    recover_flushed_packets()
-
-    # With reception repaired, what py-cord says about reception is out of date,
-    # and the traceback its router prints at the end of a working recording
-    # describes nothing that went wrong.
-    quieten_stale_receive_warning()
-    quieten_rtcp_reports()
-    tolerate_double_stop()
-
-    # Before connecting. Without a certificate list that exists on this
-    # machine, logging in fails at the TLS handshake with an error about a
-    # missing local issuer, which says nothing about the real cause.
-    certificate_bundle()
-
+    prepare_voice()
     build_bot(config).run(config.discord_token)
     return 0
