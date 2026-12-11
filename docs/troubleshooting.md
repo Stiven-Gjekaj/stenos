@@ -6,12 +6,13 @@ Start here:
 stenos --check
 ```
 
-It reports the resolved backend, whether that backend can be imported, and
-whether libopus loaded, without connecting to Discord. Most problems below are
-visible in its output.
+This command does not connect to Discord.
+It shows the backend, whether the backend can load, and whether libopus
+loaded.
+Most problems on this page show in its output.
 
 ```
-stenos 0.2.2.0 (frozen executable)
+stenos 0.3.0 (frozen executable)
 python           3.12.8 on Darwin arm64
 backend          auto resolves to mlx
 backend usable   True (installed)
@@ -35,16 +36,18 @@ handoff repair   applied
 certificates     system default
 ```
 
-The last five lines report the state of the voice transport and which of the
-py-cord repairs this installation needed. `not needed` means the installed
-py-cord does not have that defect, not that the repair failed.
+The last six lines give the state of the voice transport, and the py-cord
+repairs that this installation needs.
+`not needed` means that the installed py-cord does not have that fault.
+It does not mean that the repair failed.
 
 ---
 
 ## The bot joins the channel but the transcript is empty
 
-`/record stop` reports "no audio was received" rather than writing an empty
-file, so this is distinguishable from a transcription that found no speech.
+`/record stop` says "no audio was received".
+It does not write an empty file.
+Thus you can tell this problem from a call with no speech.
 
 ### Check that opus loaded
 
@@ -52,27 +55,29 @@ file, so this is distinguishable from a transcription that found no speech.
 opus loaded      False
 ```
 
-Voice receive cannot decode anything without libopus, and the failure appears at
-runtime rather than at import. py-cord bundles a binary for Windows only.
+Voice receive cannot decode audio without libopus.
+py-cord has its own copy for Windows only.
 
-- **macOS:** `brew install opus`. Stenos searches `/opt/homebrew/lib` and
-  `/usr/local/lib` itself, so nothing further is needed.
-- **Linux:** `sudo apt install -y libopus0 libsodium23`, or the equivalent for
-  your distribution.
-- **Anywhere else:** set `OPUS_LIBRARY_PATH` to the full path of the library and
-  check again.
+- **macOS:** `brew install opus`. Stenos looks in `/opt/homebrew/lib` and
+  `/usr/local/lib`.
+- **Linux:** `sudo apt install -y libopus0 libsodium23`, or the same packages
+  for your distribution.
+- **Other locations:** set `OPUS_LIBRARY_PATH` to the full path of the
+  library, and check again.
 
-A standalone executable carries its own copy and should never report `False`
-for this reason. If it does, the download is damaged; check it against
-`SHA256SUMS`.
+A standalone executable has its own copy.
+If it shows `False`, the download is damaged.
+Compare it with `SHA256SUMS`.
 
-### Otherwise, check what the repairs report
+### Then check the repairs
 
-Discord began enforcing DAVE, its end-to-end encryption protocol for voice, on
-2 March 2026, and py-cord 2.8.1 loses received audio in four separate ways
-around it. Stenos repairs each one at startup, having first checked that the
-installed py-cord actually has that defect, and `--check` reports what it
-found:
+On 2 March 2026, Discord started to use DAVE, its end-to-end encryption, on
+voice calls.
+py-cord 2.8.1 loses received audio in four ways.
+Stenos repairs each fault when it starts, if the installed py-cord has that
+fault.
+[limitations.md](limitations.md) describes the four faults.
+`--check` shows the result:
 
 ```
 encryption       davey 0.1.6, protocol 1
@@ -81,14 +86,13 @@ decode repair    applied
 handoff repair   applied
 ```
 
-`unavailable (davey is not installed)` on the encryption line means encrypted
-audio cannot be decoded at all; install the `voice` extra. Otherwise `applied`
-and `not needed` are both fine: the second means the installed py-cord does not
-have that defect.
+If the encryption line says `unavailable (davey is not installed)`, Stenos
+cannot decode encrypted audio.
+Install the `voice` extra of py-cord.
+`applied` and `not needed` are both correct.
 
-A recording that captured nothing says which of the two reasons applied, and
-names the encryption state when that is what explains it, so the message in the
-channel is usually more specific than anything here.
+A recording that captured nothing tells which of the two reasons applies.
+The message in the channel is usually more specific than this page.
 
 ---
 
@@ -98,157 +102,165 @@ channel is usually more specific than anything here.
 backend usable   False (The mlx backend requires mlx-whisper, which is not installed...)
 ```
 
-The message names the command that fixes it. In short:
+The message gives the command that fixes the problem.
 
 | Backend | Install | Runs on |
 | --- | --- | --- |
 | `mlx` | `uv sync --extra mlx` | Apple Silicon only |
-| `faster-whisper` | `uv sync --extra cuda` | Everywhere, CPU when no GPU |
+| `faster-whisper` | `uv sync --extra cuda` | All platforms, on the CPU when there is no GPU |
 
-Selecting `mlx` on a machine that is not Apple Silicon will never work. Set
-`WHISPER_BACKEND=auto` to let the platform decide, or `faster-whisper`
-explicitly.
+`mlx` does not work on a machine that is not Apple Silicon.
+Set `WHISPER_BACKEND=auto`, or set `faster-whisper`.
 
-`/record stop` reports a backend failure in the text channel rather than leaving
-the command hanging, so this is visible without reading logs.
+`/record stop` reports a backend failure in the text channel.
 
 ---
 
-## The first recording takes far longer than the performance table
+## The first recording is much slower than the performance table
 
-Model weights are downloaded on first use and cached. The first call with a
-given model pays for the download; later calls do not.
+Stenos downloads the model weights on first use and keeps them in a cache.
+Only the first call with a model waits for the download.
 
-To pay that cost before a call rather than during one, start a recording, stop
-it immediately, and let the short transcription pull the weights.
+To download before a call, start a recording, stop it immediately, and let
+the short transcription get the weights.
 
 ---
 
-## The recording stopped on its own
+## The recording stopped by itself
 
-A recording ends on its own for one of four reasons, and each says which in the
-message it posts.
+Stenos tells the reason in the message that it posts.
 
-**The voice connection was lost.** The host lost its network, or the bot was
-kicked from the channel. Everything captured before that point is transcribed
-and written out. Both wait `DISCONNECT_GRACE` first, because a reconnect reads
-as disconnected while it runs and asks Discord to remove the bot before
-rejoining, so neither can be told from a recovery at the moment it happens.
+**The voice connection was lost.**
+The host lost its network, or a person removed the bot from the channel.
+Stenos transcribes the audio that it has.
+In both cases, Stenos first waits for `DISCONNECT_GRACE`.
+At the time of the event, a reconnection looks the same as these two faults.
 
-**The bot was moved to another channel.** That one ends the recording at once,
-since a reconnect always rejoins the channel it left. Carrying on would file
-this call's speech under the other channel's name.
+**The bot moved to a different channel.**
+This ends the recording immediately.
+A reconnection always goes back to the same channel.
+If the recording continued, the speech of this call would be in a file with
+the name of the other channel.
 
-**The disk limit was reached.** `MAX_DISK_MB` of audio was held, counting what
-had moved to disk as well as what was in memory. Raise it if the output
-directory has the room. `MAX_BUFFER_MB` no longer ends a recording; crossing it
-moves the audio to disk and the call carries on.
+**The disk limit was reached.**
+The recording held `MAX_DISK_MB` of audio, on disk and in memory together.
+If the output directory has space, make the limit larger.
+`MAX_BUFFER_MB` does not stop a recording.
+It moves the audio to disk, and the call continues.
 
-**The process was asked to stop.** A restart, a `systemctl stop`, or Ctrl+C.
-The recording is finished on the way out rather than lost: it is transcribed,
-written, and reported, and only then does the process exit. That takes as long
-as transcription takes, which can be minutes, so a service manager configured
-to kill rather than wait will still lose it. Give it room:
+**The process received a stop signal.**
+For example, a restart, `systemctl stop`, or Ctrl+C.
+Stenos finishes the recording before it stops.
+It transcribes, writes, and reports, and then the process stops.
+This can take minutes.
+A service manager that kills the process before this loses the recording.
+Give it time:
 
 ```
 TimeoutStopSec=1800
 ```
 
-**The process died.** Killed outright, or the host lost power. This is the one
-with no message, which is what makes a missing stop message the signal, and the
-one case where the recording is genuinely gone. The realistic cause is the host
-going to sleep. See the operational notes in the [README](../README.md) for the
-sleep and power settings each platform needs for an unattended run: in short,
-`caffeinate -is` on macOS with the lid open and mains power, masked sleep
-targets on Linux, and `powercfg` with the lid action set to do nothing on
-Windows.
+**The process died.**
+Something killed the process, or the host lost power.
+In this case there is no message.
+A missing stop message is the sign.
+The usual cause is a host that went to sleep.
+[INSTALL.md](INSTALL.md#keep-the-host-awake) gives the power settings for
+each platform.
 
 ---
 
 ## A recording was interrupted
 
-A recording that outgrew `MAX_BUFFER_MB` continues on disk, in a `.partial`
-directory beside the transcripts. It is removed when the transcript is written,
-so one still sitting there means the process did not get that far: it was
-killed outright, or the host lost power.
+A recording that grows larger than `MAX_BUFFER_MB` continues on disk, in a
+`.partial` directory next to the transcripts.
+Stenos removes the directory after it writes the transcript.
+If the directory stays, the process stopped before the end.
 
-The audio is still usable. Transcribe it with:
+You can still use the audio.
+Transcribe it:
 
 ```sh
 stenos --recover
 ```
 
-That reads every `.partial` directory in `OUTPUT_DIR` and produces the file the
-call would have produced, named the same way, with the same speaker names. Each
-directory is removed once its transcript is written, so running it twice does
-not transcribe anything twice.
+This reads each `.partial` directory in `OUTPUT_DIR`.
+It writes the same file that the call would write, with the same name and the
+same speaker names.
+It removes each directory after it writes the transcript.
+Thus a second run does not transcribe the same recording again.
 
-A directory it cannot read is reported and left where it is, and the command
-exits non-zero, so one damaged recording does not hold up the others.
+If it cannot read a directory, it reports the directory and leaves it.
+Then the command exits with a code that is not zero.
+One damaged recording does not stop the others.
 
-Only a recording that spilled leaves anything behind. One that stayed inside
-its memory ceiling was never written down, and a process killed during it is
-the case with nothing to recover. Lowering `MAX_BUFFER_MB` is what buys the
-insurance, at the cost of writing during the call.
-
----
-
-## Speakers are merged or split oddly
-
-Segments are delimited by gaps in transmission, controlled by `SEGMENT_GAP`
-(default 0.4 seconds).
-
-- **Sentences merged into one long line:** lower `SEGMENT_GAP`.
-- **One sentence split across several lines:** raise it.
-
-This never affects attribution, only where the line breaks fall. Attribution
-comes from which stream a packet arrived on and cannot drift.
+Only a recording that moved to disk leaves a directory.
+A recording that stayed in memory has nothing to recover.
+A smaller `MAX_BUFFER_MB` gives more protection, but Stenos then writes to
+disk during the call.
 
 ---
 
-## Short interjections are missing
+## The lines of a speaker are joined or cut in a strange way
 
-`MIN_SEGMENT` (default 0.3 seconds) discards anything shorter before it reaches
-the model. That threshold exists because Whisper invents confident lines from
-breath noise and keyboard clicks.
+`SEGMENT_GAP` (default 0.4 seconds) decides where a segment ends.
 
-Lower it if genuine one-word answers are being lost, and expect phantom lines in
-exchange. Setting it to `0` will produce them.
+- **Many sentences on one long line:** make `SEGMENT_GAP` smaller.
+- **One sentence on many lines:** make it larger.
 
----
-
-## A speaker is labelled "Unknown"
-
-Display names are cached as participants join the channel being recorded. A
-participant who was already speaking before the bot joined, or whose name could
-not be resolved, falls back to `Unknown (<user id>)`.
-
-The identifier is in the `.json` sidecar, so the line can still be attributed by
-hand.
+This does not change the speaker of a line.
+The speaker comes from the stream of the packet.
 
 ---
 
-## Slash commands do not appear
+## Short replies are missing
 
-Global commands take up to an hour to propagate. Set `GUILD_ID` to your server's
-identifier and they register to that guild, where they appear immediately.
+`MIN_SEGMENT` (default 0.3 seconds) discards shorter segments before the
+model.
+Whisper invents lines from the sound of breath and keys.
 
-Check also that the bot was invited with both the `bot` and
-`applications.commands` scopes. The second is what allows slash commands at all,
-and adding it later requires re-inviting.
-
----
-
-## The transcript was not attached to the message
-
-It is attached only when it fits inside the server's upload limit, which is 10
-MiB for an unboosted guild. A long call can exceed it.
-
-The file is written to `OUTPUT_DIR` regardless, so nothing is lost.
+If Stenos loses real answers of one word, make the value smaller.
+Then expect some invented lines.
+A value of `0` gives invented lines.
 
 ---
 
-## Reporting something else
+## A speaker has the name "Unknown"
+
+Stenos keeps the name of each person who joins the channel during a
+recording.
+When it cannot find a name, it writes `Unknown (<user id>)`.
+
+The user ID is in the `.json` sidecar.
+You can find the person from it.
+
+---
+
+## The slash commands do not appear
+
+Commands for all servers can take one hour to appear.
+Set `GUILD_ID` to the ID of your server.
+Then the commands appear immediately on that server.
+
+Make sure that the invitation had the `bot` scope and the
+`applications.commands` scope.
+Without the second scope, there are no slash commands.
+To add it later, invite the bot again.
+
+---
+
+## The transcript is not attached to the message
+
+Stenos attaches the transcript only when it is smaller than the upload limit
+of the server.
+The limit is 10 MiB on a server with no boost.
+
+Stenos always writes the file to `OUTPUT_DIR`.
+
+---
+
+## Report a different problem
 
 Open an issue with the output of `stenos --check`, the platform, and what you
-expected. See [SUPPORT.md](../SUPPORT.md).
+expected.
+See [SUPPORT.md](../SUPPORT.md).
