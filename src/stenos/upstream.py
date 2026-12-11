@@ -281,13 +281,17 @@ def _describe(findings: dict[str, bool]) -> str:
 def apply_receive_repair() -> PatchState:
     """Replace the receive decryption where this py-cord loses the audio.
 
-    Idempotent. The first call decides, and later calls report that decision
-    rather than probing again.
+    Idempotent. The first call decides. Later calls return that decision and
+    do not probe again.
     """
     global _STATE
-    if _STATE is not None:
-        return _STATE
+    if _STATE is None:
+        _STATE = _repair_receive()
+    return _STATE
 
+
+def _repair_receive() -> PatchState:
+    """Probe the decryptor, replace it if necessary, and return the decision."""
     # Not just ImportError. Importing discord.voice raises
     # MissingVoiceDependenciesError when a voice dependency will not load,
     # which is a plain exception rather than an import failure, and a frozen
@@ -299,22 +303,19 @@ def apply_receive_repair() -> PatchState:
         from discord.voice.packets.rtp import RTPPacket
         from discord.voice.receive.reader import PacketDecryptor
     except Exception as error:
-        _STATE = PatchState(False, f"voice support unavailable: {error}")
-        return _STATE
+        return PatchState(False, f"voice support unavailable: {error}")
 
     try:
         discards_payload = not _payload_survives(PacketDecryptor, RTPPacket)
         handling = _extension_handling(PacketDecryptor, RTPPacket)
     except Exception as error:
-        _STATE = PatchState(False, f"could not probe the decryptor: {error}")
-        return _STATE
+        return PatchState(False, f"could not probe the decryptor: {error}")
 
     # "left" is the shape py-cord's decrypt_rtp is written for: the extension
     # still in front of the payload, waiting to be removed once. Any other shape
     # means removing it there is a second removal.
     if not discards_payload and handling == "left":
-        _STATE = PatchState(False, "py-cord returns received audio correctly")
-        return _STATE
+        return PatchState(False, "py-cord returns received audio correctly")
 
     # Replacing methods on a third party class is the whole point of this
     # module, and is why it is confined to it.
@@ -331,8 +332,7 @@ def apply_receive_repair() -> PatchState:
         payload_repaired = _payload_survives(PacketDecryptor, RTPPacket)
         extension_repaired = _extension_handling(PacketDecryptor, RTPPacket) != "wrong"
     except Exception as error:
-        _STATE = PatchState(True, f"replaced, but the check afterwards failed: {error}")
-        return _STATE
+        return PatchState(True, f"replaced, but the check afterwards failed: {error}")
 
     unfixed = _describe(
         {
@@ -341,8 +341,7 @@ def apply_receive_repair() -> PatchState:
         }
     )
     if unfixed:
-        _STATE = PatchState(True, f"replaced, but {unfixed}")
-        return _STATE
+        return PatchState(True, f"replaced, but {unfixed}")
 
     found = _describe(
         {
@@ -352,8 +351,7 @@ def apply_receive_repair() -> PatchState:
         }
     )
     log.info("Repaired py-cord receive decryption, which %s.", found)
-    _STATE = PatchState(True, f"py-cord {found}")
-    return _STATE
+    return PatchState(True, f"py-cord {found}")
 
 
 _skipped = 0
