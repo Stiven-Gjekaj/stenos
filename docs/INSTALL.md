@@ -48,7 +48,7 @@ curl -fsSL https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/i
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Pre
 ```
 
-To install one version, give the tag, such as `v0.3.0`.
+To install one version, give the tag, such as `v1.0.0`.
 Run `install.sh --help` for all of the options.
 
 Each executable has its own copy of libopus and of `faster-whisper`.
