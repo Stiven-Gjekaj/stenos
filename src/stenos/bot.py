@@ -393,8 +393,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 # An attempt is in flight, so the grace has nothing to measure
                 # yet. Cleared, so a recovery that fails and is retried gets
                 # the whole grace rather than the remainder of an earlier one.
-                if session.disconnected_since is not None:
-                    session.disconnected_since = None
+                session.disconnected_since = None
                 continue
 
             if grace <= 0:
@@ -978,11 +977,8 @@ async def finish_recording(
         )
     except Exception as error:
         log.exception("Transcription failed")
-        return (
-            (f"{stopped}, but transcription failed: {error.__class__.__name__}: {error}"),
-            None,
-            None,
-        )
+        failed = f"{stopped}, but transcription failed: {error.__class__.__name__}: {error}"
+        return failed, None, None
 
     # Recorded before anything is sent. Both ways of announcing a recording can
     # fail, an interaction that expired and a channel the bot can no longer
