@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-label="Stenos">
+  <title>Stenos</title>
+  <!-- The banner of Stenos. A voice becomes lines of text. -->
+  <defs>
+    <linearGradient id="voice" gradientUnits="userSpaceOnUse" x1="150" y1="0" x2="600" y2="0">
+      <stop offset="0" stop-color="#C9C3FF"/>
+      <stop offset="0.55" stop-color="#7B6CF6"/>
+      <stop offset="1" stop-color="#2E8BFF"/>
+    </linearGradient>
+    <linearGradient id="text" gradientUnits="userSpaceOnUse" x1="720" y1="0" x2="920" y2="0">
+      <stop offset="0" stop-color="#9CC4FF"/>
+      <stop offset="1" stop-color="#22B8F5"/>
+    </linearGradient>
+    <clipPath id="page"><rect width="1280" height="400" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#page)">
+    <rect width="1280" height="400" fill="#14151F"/>
+    <!-- The voice of one speaker. -->
+    <g fill="url(#voice)">
+      <rect x="150" y="191.0" width="14" height="18" rx="7"/>
+      <rect x="176" y="180.0" width="14" height="40" rx="7"/>
+      <rect x="202" y="165.0" width="14" height="70" rx="7"/>
+      <rect x="228" y="174.0" width="14" height="52" rx="7"/>
+      <rect x="254" y="145.0" width="14" height="110" rx="7"/>
+      <rect x="280" y="125.0" width="14" height="150" rx="7"/>
+      <rect x="306" y="152.0" width="14" height="96" rx="7"/>
+      <rect x="332" y="136.0" width="14" height="128" rx="7"/>
+      <rect x="358" y="110.0" width="14" height="180" rx="7"/>
+      <rect x="384" y="140.0" width="14" height="120" rx="7"/>
+      <rect x="410" y="158.0" width="14" height="84" rx="7"/>
+      <rect x="436" y="130.0" width="14" height="140" rx="7"/>
+      <rect x="462" y="150.0" width="14" height="100" rx="7"/>
+      <rect x="488" y="168.0" width="14" height="64" rx="7"/>
+      <rect x="514" y="154.0" width="14" height="92" rx="7"/>
+      <rect x="540" y="176.0" width="14" height="48" rx="7"/>
+      <rect x="566" y="185.0" width="14" height="30" rx="7"/>
+      <rect x="592" y="190.0" width="14" height="20" rx="7"/>
+    </g>
+    <!-- The voice turns into three lines of a transcript. -->
+    <path d="M620 200 C 660 200, 660 140, 700 140" fill="none" stroke="#7B6CF6" stroke-width="6" stroke-linecap="round"/>
+    <path d="M620 200 L 700 200" fill="none" stroke="#5A78FA" stroke-width="6" stroke-linecap="round"/>
+    <path d="M620 200 C 660 200, 660 260, 700 260" fill="none" stroke="#2E8BFF" stroke-width="6" stroke-linecap="round"/>
+    <g fill="url(#text)">
+      <rect x="720" y="128" width="200" height="24" rx="12"/>
+      <rect x="720" y="188" width="160" height="24" rx="12"/>
+      <rect x="720" y="248" width="180" height="24" rx="12"/>
+    </g>
+    <!-- The name. -->
+    <text x="960" y="222" fill="#F4F5FA" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-2">Stenos</text>
+    <text x="964" y="262" fill="#8C90A8" font-family="Inter, Segoe UI, Helvetica Neue, Arial, sans-serif" font-size="22">each voice, one transcript</text>
+  </g>
+</svg>
