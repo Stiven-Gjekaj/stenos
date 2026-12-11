@@ -196,3 +196,11 @@ def test_the_executable_keeps_the_window() -> None:
     assert '"tkinter"' not in excludes
     assert "stenos.window" in spec
     assert "interface        available" in release_step("Check the executable runs")["run"]
+
+
+def test_the_executables_use_a_python_that_has_tkinter() -> None:
+    # The arm64 Linux runner has a system Python 3.12 with no tkinter, and uv
+    # chose it, so the first build of the 1.0 release could not open the window.
+    env = workflow("release.yml")["jobs"]["executables"]["env"]
+
+    assert env["UV_PYTHON_PREFERENCE"] == "only-managed"

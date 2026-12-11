@@ -61,6 +61,10 @@ jobs:
     # Signing needs secrets that a person adds. docs/releasing.md lists them.
     # Without them, the executables are not signed, as before.
     env:
+      # The Python that uv installs has tkinter. The system Python of the
+      # arm64 Linux runner does not, and an executable frozen from it cannot
+      # open the window.
+      UV_PYTHON_PREFERENCE: only-managed
       HAS_APPLE_KEY: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 != '' }}
       HAS_WINDOWS_KEY: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 != '' }}
     strategy:
