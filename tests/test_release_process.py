@@ -204,3 +204,19 @@ def test_the_executables_use_a_python_that_has_tkinter() -> None:
     env = workflow("release.yml")["jobs"]["executables"]["env"]
 
     assert env["UV_PYTHON_PREFERENCE"] == "only-managed"
+
+
+@pytest.mark.parametrize("name", sorted(path.name for path in WORKFLOWS.glob("*.yml")))
+def test_each_action_is_pinned_to_a_commit(name: str) -> None:
+    # Issue #14. A tag can move. The release builds the executables that people
+    # check against SHA256SUMS, and a moved tag could change that build.
+    # Dependabot updates a SHA pin and its version comment together.
+    text = (WORKFLOWS / name).read_text(encoding="utf-8")
+    uses = re.findall(r"uses:\s*(\S+)(.*)", text)
+    local = {"./"}
+
+    for target, rest in uses:
+        if any(target.startswith(prefix) for prefix in local):
+            continue
+        assert re.fullmatch(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}", target), f"{name}: {target}"
+        assert re.match(r"\s*# v\d+\.\d+\.\d+$", rest), f"{name}: {target} has no version comment"
