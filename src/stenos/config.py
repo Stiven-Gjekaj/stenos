@@ -18,6 +18,8 @@ __all__ = [
     "BACKEND_FASTER_WHISPER",
     "BACKEND_MLX",
     "CERT_FILE_VARIABLE",
+    "DEFAULT_MIN_SEGMENT",
+    "DEFAULT_SEGMENT_GAP",
     "EXTRA_FORMATS",
     "Config",
     "ConfigError",
