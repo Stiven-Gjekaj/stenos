@@ -90,6 +90,7 @@ __all__ = [
     "format_duration",
     "log_progress",
     "main",
+    "name_the_unnamed",
     "output_state",
     "prepare_voice",
     "recover",
@@ -294,6 +295,47 @@ class RecordingSession:
     def remember_all(self, members: Iterable[Any]) -> None:
         for member in members:
             self.remember(member)
+
+
+async def name_the_unnamed(bot: Any, session: RecordingSession) -> int:
+    """Find the name of each speaker that the session has no name for.
+
+    Issue #13. The cache of names gets each person who is in the channel at the
+    start and each person who joins. A speaker can still be missing: the
+    member cache of the server can be incomplete, and a packet can arrive
+    before Discord tells the bot who joined. The guild cache comes first, then
+    a REST request for the member, then a request for the user. A request that
+    fails leaves the speaker as "Unknown" with the user ID, as before.
+
+    Returns how many names it found.
+    """
+    found = 0
+    guild = session.guild
+    for user_id in sorted(session.sink.user_ids):
+        if user_id in session.names:
+            continue
+        member: Any = None
+        lookups = (
+            (getattr(guild, "get_member", None), False),
+            (getattr(guild, "fetch_member", None), True),
+            (getattr(bot, "fetch_user", None), True),
+        )
+        for method, remote in lookups:
+            if not callable(method):
+                continue
+            try:
+                member = await method(user_id) if remote else method(user_id)
+            except Exception:
+                log.debug("Could not look up the name of %s.", user_id, exc_info=True)
+                member = None
+            if member is not None:
+                break
+        if member is not None:
+            session.remember(member)
+            found += 1
+    if found:
+        log.info("Found the names of %d speakers that the cache did not have.", found)
+    return found
 
 
 def format_duration(seconds: float) -> str:
@@ -1070,6 +1112,10 @@ async def finish_recording(
     dave = dave_state(session.voice_client)
     with contextlib.suppress(Exception):
         await session.voice_client.disconnect()
+
+    # A speaker who was in the channel before the bot joined, or whose name
+    # was not in the cache, would be "Unknown" in the transcript.
+    await name_the_unnamed(bot, session)
 
     # Checked before the backend is loaded, so a recording that captured
     # nothing does not wait on a model that has nothing to do.

@@ -1946,3 +1946,71 @@ async def test_a_stop_with_no_command_posts_in_the_text_channel(
 
 async def test_a_stop_with_nothing_recording_returns_nothing(tmp_path: Path) -> None:
     assert await make_bot(tmp_path).stop_and_report(1) is None
+
+
+# Issue #13: a speaker with no name in the cache.
+
+
+class LookupGuild(FakeGuild):
+    """A guild whose cache misses a member that a REST request still finds."""
+
+    def __init__(self, guild_id: int, *, cached: dict[int, Any], fetched: dict[int, Any]) -> None:
+        super().__init__(guild_id)
+        self.cached = cached
+        self.fetched = fetched
+        self.fetches: list[int] = []
+
+    def get_member(self, user_id: int) -> Any:
+        return self.cached.get(user_id)
+
+    async def fetch_member(self, user_id: int) -> Any:
+        self.fetches.append(user_id)
+        if user_id not in self.fetched:
+            raise RuntimeError("Unknown Member")
+        return self.fetched[user_id]
+
+
+async def unnamed_session(tmp_path: Path, guild: Any) -> tuple[Any, Any]:
+    bot = make_bot(tmp_path)
+
+    async def no_user(user_id: int) -> Any:
+        # In place of the real request, which a test must not make.
+        raise RuntimeError("Unknown User")
+
+    bot.fetch_user = no_user
+    channel = FakeVoiceChannel(2, "general", [])
+    session = await bot.begin_recording(channel, text_channel=FakeTextChannel(), guild=guild)
+    for user_id in (11, 12, 13):
+        session.sink.write(SPEECH, user_id)
+    return bot, session
+
+
+async def test_a_speaker_missing_from_the_cache_is_named_from_the_guild(tmp_path: Path) -> None:
+    guild = LookupGuild(
+        1, cached={11: FakeMember(11, "Alpha")}, fetched={12: FakeMember(12, "Bravo")}
+    )
+    bot, session = await unnamed_session(tmp_path, guild)
+
+    found = await bot_module.name_the_unnamed(bot, session)
+
+    assert found == 2
+    assert session.names == {11: "Alpha", 12: "Bravo"}
+    # Only the members that the cache did not have cost a request.
+    assert guild.fetches == [12, 13]
+
+
+async def test_a_speaker_that_no_lookup_finds_stays_unknown(tmp_path: Path) -> None:
+    guild = LookupGuild(1, cached={}, fetched={})
+    bot, session = await unnamed_session(tmp_path, guild)
+
+    assert await bot_module.name_the_unnamed(bot, session) == 0
+    assert session.names == {}
+
+
+async def test_a_speaker_that_is_already_named_costs_no_request(tmp_path: Path) -> None:
+    guild = LookupGuild(1, cached={}, fetched={})
+    bot, session = await unnamed_session(tmp_path, guild)
+    session.names.update({11: "Alpha", 12: "Bravo", 13: "Charlie"})
+
+    assert await bot_module.name_the_unnamed(bot, session) == 0
+    assert guild.fetches == []
