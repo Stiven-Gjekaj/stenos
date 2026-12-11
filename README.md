@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/logo.png" alt="Stenos" width="180"/>
+<img src="docs/assets/logo.png" alt="Stenos" width="180"/>
 
 ### A Discord bot that records every voice participant separately and transcribes the call locally
 
