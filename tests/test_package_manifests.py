@@ -52,7 +52,7 @@ def test_the_winget_installer_points_at_the_windows_archive() -> None:
     assert entry["InstallerUrl"].endswith("/download/v0.3.0/stenos-windows-x86_64.zip")
     assert entry["InstallerSha256"] == "3" * 64
     for body in files.values():
-        assert yaml.safe_load(body)["ManifestVersion"] == "1.6.0"
+        assert yaml.safe_load(body)["ManifestVersion"] == "1.28.0"
 
 
 def test_the_formula_has_the_archive_of_each_platform() -> None:

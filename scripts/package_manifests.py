@@ -20,7 +20,14 @@ from pathlib import Path
 REPOSITORY = "https://github.com/Stiven-Gjekaj/stenos"
 IDENTIFIER = "Stiven-Gjekaj.Stenos"
 SUMMARY = "A Discord bot that records each voice in a call and transcribes the call on your machine"
-MANIFEST_VERSION = "1.6.0"
+MANIFEST_VERSION = "1.28.0"
+
+#: The long description of the winget package.
+DESCRIPTION = (
+    "Stenos joins a Discord voice channel and records each person on a separate stream. "
+    "When the call ends, it transcribes each stream on the same machine with Whisper, and "
+    "writes one transcript with a time and a speaker on each line. No audio leaves the machine."
+)
 
 #: Homebrew wants fewer than 80 characters and no article at the start.
 HOMEBREW_DESC = "Discord bot that records each voice in a call and transcribes it locally"
@@ -67,12 +74,13 @@ def winget(tag: str, sums: dict[str, str]) -> dict[str, str]:
         + common
         + "PackageLocale: en-US\n"
         + "Publisher: Stiven Gjekaj\n"
-        + f"PublisherUrl: {REPOSITORY}\n"
+        + "PublisherUrl: https://github.com/Stiven-Gjekaj\n"
         + "PackageName: Stenos\n"
         + f"PackageUrl: {REPOSITORY}\n"
         + "License: GPL-3.0-or-later\n"
         + f"LicenseUrl: {REPOSITORY}/blob/main/LICENSE\n"
         + f"ShortDescription: {SUMMARY}\n"
+        + f"Description: {DESCRIPTION}\n"
         + "Moniker: stenos\n"
         + "Tags:\n  - discord\n  - transcription\n  - whisper\n"
         + f"ReleaseNotesUrl: {REPOSITORY}/releases/tag/{tag}\n"
