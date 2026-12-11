@@ -78,3 +78,12 @@ def test_the_script_writes_four_files(tmp_path: Path) -> None:
         "Stiven-Gjekaj.Stenos.yaml",
         "stenos.rb",
     ]
+
+
+def test_the_formula_description_passes_the_homebrew_audit() -> None:
+    # brew style refused the first formula: 88 characters, and an article.
+    description = script().HOMEBREW_DESC
+
+    assert len(description) < 80
+    assert description.split()[0].lower() not in {"a", "an", "the"}
+    assert f'desc "{description}"' in script().homebrew("v1.0.0", script().read_sums(sums_text()))

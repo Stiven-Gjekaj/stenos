@@ -22,6 +22,9 @@ IDENTIFIER = "Stiven-Gjekaj.Stenos"
 SUMMARY = "A Discord bot that records each voice in a call and transcribes the call on your machine"
 MANIFEST_VERSION = "1.6.0"
 
+#: Homebrew wants fewer than 80 characters and no article at the start.
+HOMEBREW_DESC = "Discord bot that records each voice in a call and transcribes it locally"
+
 
 def read_sums(text: str) -> dict[str, str]:
     """The SHA-256 of each file, from the lines that sha256sum writes."""
@@ -85,9 +88,10 @@ def homebrew(tag: str, sums: dict[str, str]) -> str:
         return f'      url "{asset_url(tag, name)}"\n      sha256 "{sums[name]}"\n'
 
     return (
-        "# The Homebrew formula of Stenos. scripts/package_manifests.py writes it.\n"
+        "# scripts/package_manifests.py in the Stenos repository writes this file\n"
+        "# from the SHA256SUMS of the release. Change the script, and not this file.\n"
         "class Stenos < Formula\n"
-        f'  desc "{SUMMARY}"\n'
+        f'  desc "{HOMEBREW_DESC}"\n'
         f'  homepage "{REPOSITORY}"\n'
         f'  version "{tag.removeprefix("v")}"\n'
         '  license "GPL-3.0-or-later"\n'
