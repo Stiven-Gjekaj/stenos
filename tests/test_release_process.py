@@ -133,3 +133,20 @@ def test_the_release_badge_resolves_from_github() -> None:
     assert "img.shields.io/badge/release-" not in readme
     badge = next(line for line in readme.splitlines() if "label=release" in line)
     assert "include_prereleases" not in badge
+
+
+def test_the_container_image_is_built_and_checked_in_ci() -> None:
+    steps = workflow("ci.yml")["jobs"]["container"]["steps"]
+    script = "\n".join(step.get("run", "") for step in steps)
+
+    assert "docker build" in script
+    assert "opus loaded      True" in script
+    assert "backend usable   True" in script
+
+
+def test_the_image_writes_where_the_volume_is() -> None:
+    dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+
+    assert 'VOLUME ["/data"]' in dockerfile
+    assert "OUTPUT_DIR=/data/transcripts" in dockerfile
+    assert "libopus0" in dockerfile

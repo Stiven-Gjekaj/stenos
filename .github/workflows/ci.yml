@@ -78,3 +78,23 @@ jobs:
           --cov-report=term-missing
           --cov-report=xml
           --cov-fail-under=70
+
+  container:
+    name: container image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build --tag stenos:ci .
+
+      # --check loads libopus and imports the backend. A build that loses
+      # either one can start and then cannot record or transcribe.
+      - name: Check the image
+        run: |
+          set -euo pipefail
+          report=$(docker run --rm -e DISCORD_TOKEN=smoke stenos:ci --check)
+          echo "$report"
+          echo "$report" | grep -q "opus loaded      True"
+          echo "$report" | grep -q "backend usable   True"
+          echo "$report" | grep -q "output directory /data/transcripts"

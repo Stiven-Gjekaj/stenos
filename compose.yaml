@@ -1,0 +1,15 @@
+# Run Stenos with Docker Compose. docs/docker.md tells how.
+services:
+  stenos:
+    build: .
+    image: stenos:local
+    restart: unless-stopped
+    # Stenos reads DISCORD_TOKEN and the other settings from this file.
+    env_file: .env
+    environment:
+      OUTPUT_DIR: /data/transcripts
+    volumes:
+      # The transcripts, the opt-out list, and the model cache stay here.
+      - ./data:/data
+    # A stop finishes the recording first. Transcription can take minutes.
+    stop_grace_period: 30m
