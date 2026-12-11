@@ -187,3 +187,12 @@ def test_the_draft_has_the_package_manifests() -> None:
 
     assert names.index("Write the checksums") < names.index("Write the package manifests")
     assert names.index("Write the package manifests") < names.index("Create the draft release")
+
+
+def test_the_executable_keeps_the_window() -> None:
+    spec = (ROOT / "packaging" / "stenos.spec").read_text(encoding="utf-8")
+    excludes = spec[spec.index("excludes=[") : spec.index("]", spec.index("excludes=["))]
+
+    assert '"tkinter"' not in excludes
+    assert "stenos.window" in spec
+    assert "interface        available" in release_step("Check the executable runs")["run"]

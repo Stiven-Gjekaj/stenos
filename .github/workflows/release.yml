@@ -209,6 +209,10 @@ jobs:
             || { echo "the executable cannot load libopus" >&2; exit 1; }
           echo "$report" | grep -q "backend usable   True" \
             || { echo "the executable cannot import its transcription backend" >&2; exit 1; }
+          # The window needs tkinter, and the spec used to leave it out, so
+          # --interface opened nothing in a downloaded executable.
+          echo "$report" | grep -q "interface        available" \
+            || { echo "the executable cannot open the window" >&2; exit 1; }
           # PyNaCl reaches the bundle only through a hidden import, because its
           # compiled module pulls in _cffi_backend from C where the freezer
           # cannot see it. Losing that leaves an executable that starts, reports

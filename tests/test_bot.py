@@ -468,3 +468,10 @@ def test_the_settings_load_without_a_token_when_none_is_needed() -> None:
     config = load_config({}, require_token=False)
 
     assert config.discord_token == ""
+
+
+def test_the_report_says_whether_the_window_can_open() -> None:
+    report = describe_environment(Config(discord_token="x", output_dir=Path("transcripts")))
+
+    line = r"^interface        (available|unavailable \(no tkinter)"
+    assert re.search(line, report, re.MULTILINE)

@@ -1279,6 +1279,15 @@ def output_state(directory: Path) -> str:
     return str(directory)
 
 
+def interface_state() -> str:
+    """Whether this Python can open the window, and if not, why not."""
+    try:
+        import tkinter  # noqa: F401  the import is the check
+    except ImportError:
+        return "unavailable (no tkinter in this Python)"
+    return "available"
+
+
 def describe_environment(config: Config) -> str:
     """Report the resolved runtime configuration without connecting to Discord.
 
@@ -1313,6 +1322,7 @@ def describe_environment(config: Config) -> str:
         f"decode repair    {_repaired(recover_decoded_audio())}",
         f"handoff repair   {_repaired(recover_flushed_packets())}",
         f"certificates     {certificate_bundle() or 'system default'}",
+        f"interface        {interface_state()}",
     ]
     return "\n".join(lines)
 

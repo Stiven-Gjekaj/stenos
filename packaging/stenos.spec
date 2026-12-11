@@ -85,6 +85,9 @@ binaries += collect_dynamic_libs("av")
 hiddenimports = ["davey", "_cffi_backend"]
 hiddenimports += collect_submodules("faster_whisper")
 hiddenimports += collect_submodules("ctranslate2")
+# The window is imported inside a function, only when --interface asks for it.
+# Named here so that the executable has it, and tkinter with it.
+hiddenimports += ["stenos.window", "stenos.runner"]
 
 analysis = Analysis(
     [str(ENTRY)],
@@ -96,7 +99,6 @@ analysis = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
-        "tkinter",
         "matplotlib",
         "IPython",
         "pytest",

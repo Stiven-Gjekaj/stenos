@@ -36,6 +36,7 @@ receive repair   applied (py-cord discarded unencrypted audio and mishandled the
 decode repair    applied
 handoff repair   applied
 certificates     system default
+interface        available
 ```
 
 The last six lines give the state of the voice transport, and the py-cord
