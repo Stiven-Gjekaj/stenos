@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-Stenos is an early-stage project. Security fixes are applied to the latest
-release on the default branch. Older versions are not maintained.
+Stenos puts security fixes in the newest release only.
+Stenos does not maintain older versions.
 
 ## Reporting a vulnerability
 
@@ -24,9 +24,9 @@ Stenos records the audio of everyone in a voice channel and writes it to disk as
 text. Treat the following as known and documented properties rather than
 vulnerabilities.
 
-- **Recorded audio is buffered in memory unencrypted** while a call is in
-  progress, and transcripts are written to `transcripts/` with no encryption at
-  rest. Anyone who can read that directory can read the transcript.
+- **Recorded audio is in memory with no encryption** while a call is in
+  progress. A large recording moves to a `.partial` directory on disk, also
+  with no encryption. Transcripts go to `OUTPUT_DIR` with no encryption. Anyone who can read that directory can read the transcript.
 - **The bot token grants full control of the bot.** It is read from the
   environment or a `.env` file, which is gitignored. Protecting it is the
   operator's responsibility.
@@ -43,7 +43,7 @@ sent anywhere.
 
 ## Out of scope
 
-- The lack of receive-side DAVE support in py-cord. That is an upstream
-  limitation, documented in the README, not a vulnerability in Stenos.
-- Denial of service caused by recording an extremely long call. Buffering is
-  bounded by the host's memory, and the operator chooses when to stop.
+- A fault in py-cord. Report it to py-cord. [docs/limitations.md](docs/limitations.md)
+  lists the faults that Stenos repairs.
+- A full disk after a very long call. `MAX_DISK_MB` limits the size of a
+  recording, and the operator sets it.

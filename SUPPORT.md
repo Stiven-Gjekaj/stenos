@@ -1,50 +1,46 @@
-# Getting help
+# Get help
 
-Need help with Stenos? Here is where to look.
-
-## Diagnose it first
+## Check first
 
 ```sh
 stenos --check
 ```
 
-It reports the resolved backend, whether that backend can be imported, and
-whether libopus loaded, without connecting to Discord. Most problems are visible
-in its output, and it is the first thing an issue should include.
+This command does not connect to Discord.
+It shows the backend, whether the backend can load, and whether libopus
+loaded.
+Most problems show in its output.
+Put its output in each issue.
 
 ## Read
 
-- [docs/troubleshooting.md](docs/troubleshooting.md) covers the common failures:
-  an empty transcript, a missing backend, segments splitting oddly, commands not
-  appearing.
-- [docs/configuration.md](docs/configuration.md) documents every setting and
-  when to change it.
-- [docs/architecture.md](docs/architecture.md) explains how a call becomes a
-  transcript, which is the place to start before changing anything.
-- The [README](README.md) covers setup, supported platforms, the sleep and power
-  settings an unattended host needs, and the known limitations.
+- [docs/troubleshooting.md](docs/troubleshooting.md) gives the usual faults:
+  an empty transcript, a missing backend, strange segments, and missing
+  commands.
+- [docs/configuration.md](docs/configuration.md) describes each setting.
+- [docs/INSTALL.md](docs/INSTALL.md) gives the platforms and the power
+  settings for a host with nobody at it.
+- [docs/limitations.md](docs/limitations.md) gives what Stenos cannot do.
+- [docs/architecture.md](docs/architecture.md) tells how a call becomes a
+  transcript.
 
 ## Ask a question or report a problem
 
-- Search the existing
-  [issues](https://github.com/Stiven-Gjekaj/stenos/issues) first, in case
-  someone has already asked.
-- If you found a bug, open a bug report and include the output of
-  `stenos --check`.
-- If you want a feature, open a feature request.
+- First, search the
+  [issues](https://github.com/Stiven-Gjekaj/stenos/issues).
+  Maybe a person asked the same question.
+- To report a bug, open a bug report with the output of `stenos --check`.
+- To ask for a feature, open a feature request.
 
-Please do not use the issue tracker for security problems. See
-[SECURITY.md](SECURITY.md) for how to report those privately.
+Do not use the issues for a security problem.
+[SECURITY.md](SECURITY.md) tells how to report it privately.
 
-## Before reporting an empty transcript
+## Before you report an empty transcript
 
-Discord began enforcing DAVE, its end-to-end encryption protocol for voice, on
-2 March 2026, and py-cord's receive-side support for it is not complete. A
-recording that produces no packets is most likely this rather than a bug in
-Stenos. The README's known limitations section covers it, and `/record stop`
-says so explicitly rather than writing an empty file.
+`/record stop` tells why a recording captured nothing.
+Read that message first.
+[docs/limitations.md](docs/limitations.md) describes the two reasons.
 
-## Contributing
+## Contribute
 
-If you would like to help improve Stenos, see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+[CONTRIBUTING.md](CONTRIBUTING.md) tells how to help.

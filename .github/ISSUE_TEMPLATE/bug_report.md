@@ -43,6 +43,6 @@ carries the raw segment timings.
 
 ## Before you file
 
-If the transcript came out empty and `--check` shows `opus loaded True`, this is
-most likely the DAVE limitation described in the README's known limitations
-section rather than a bug here. Please read that section first.
+If the transcript is empty and `--check` shows `opus loaded True`, read the
+message that `/record stop` posted, and read docs/limitations.md. They tell
+the two reasons for an empty recording.
