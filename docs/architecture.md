@@ -1,19 +1,20 @@
 # Architecture
 
-How a call becomes a transcript, and why each stage is built the way it is.
+This page tells how a call becomes a transcript, and why each stage works as
+it does.
 
 ```
 Discord voice  ->  sink.py  ->  audio.py  ->  transcribe.py  ->  transcript.py
    packets        segments      16 kHz mono      text            merged file
                      |______________|         |
-                   the conversion runs as     spill.py, only once a call
-                   the packets arrive,        holds more than it may keep
+                   the conversion runs        spill.py, only when a call
+                   when the packets come,     holds more than it can keep
                    not after                  in memory
 ```
 
-Every stage after the sink is pure: it takes values and returns values, touches
-no network, and is exercised offline by the test suite. Only `sink.py` and the
-command handlers in `bot.py` know that Discord exists.
+Each stage after the sink takes values and returns values.
+It uses no network, and the tests run it offline.
+Only `sink.py` and the command handlers in `bot.py` know about Discord.
 
 ---
 
@@ -52,314 +53,295 @@ scripts/         installers that check the checksum
 
 ---
 
-## 1. Receiving, `sink.py`
+## 1. Receive, `sink.py`
 
-Discord sends a separate stream per participant and decodes it to 48 kHz
-stereo signed 16 bit audio. Attribution is therefore free: the speaker is
-whichever stream the packet arrived on. Position in the call is not.
+Discord sends one stream for each person and decodes it to 48 kHz stereo
+16-bit audio.
+Thus the speaker of a packet is known: it is the person of the stream.
+The time of the packet in the call is not known.
 
-`TimestampedSink` subclasses the py-cord sink and overrides `write`. The
-question it answers is which timeline a packet belongs on, and arrival time is
-the obvious answer and the wrong one: py-cord drains a jitter buffer into the
-sink and synthesises packets to cover gaps, so a burst delivers several seconds
-of audio in a fraction of a second. Segments timed that way run longer than the
-span they arrived in and overlap the ones after them.
+`TimestampedSink` is a subclass of the py-cord sink and replaces `write`.
+It decides where each packet goes on the timeline.
+The time of arrival is the wrong answer.
+py-cord empties a jitter buffer into the sink and makes packets to fill gaps.
+Thus a burst gives some seconds of audio in a fraction of a second.
 
-Every packet carries its own answer. The RTP timestamp counts samples at the
-rate the audio decodes to, so it advances with the audio rather than with
-delivery and is unaffected by any buffering in front of the sink. It is used
-wherever it is present, measured from each participant's first packet, because
-the count starts somewhere unrelated between one participant and the next.
-Arrival still fixes where a participant's stream begins relative to the
-recording, since that is the only clock they all share, and settles a
-disagreement larger than `MAX_CLOCK_DISAGREEMENT`, which means the stream
-restarted rather than merely buffered.
+Each packet carries the correct answer.
+The RTP timestamp counts samples, so it moves with the audio and not with the
+delivery.
+Stenos uses it when it is present, from the first packet of each person,
+because the count of each person starts at a different number.
+The time of arrival still gives the start of each stream in the recording,
+because it is the only clock that all streams share.
+It also decides when the two clocks disagree by more than
+`MAX_CLOCK_DISAGREEMENT`, because then the stream started again.
 
-A segment closes when the media clock shows a gap longer than `SEGMENT_GAP`,
-and also at `MAX_SEGMENT`, without which one speaker who never pauses holds the
-whole call in a single segment.
+A segment closes when the media clock shows a gap longer than `SEGMENT_GAP`.
+It also closes at `MAX_SEGMENT`.
+Without that limit, one speaker who never stops keeps all of the call in one
+segment.
 
-Two consequences worth stating:
+- **No voice activity detector.**
+  A Discord client sends audio only while a person speaks.
+  Thus the gaps between packets are the silence.
+- **A person who joins late is at the correct time.**
+  The sink of py-cord joins the packets of one person into one buffer, and
+  loses the time of each phrase.
+  Stenos puts each packet on its own clock, so the merge is correct.
 
-- **No voice activity detector is needed.** A Discord client transmits only
-  while someone speaks, so the gaps between packets already are the silence.
-- **Late joiners land correctly.** The sink bundled with py-cord concatenates
-  each user's packets into one buffer, which discards when they spoke. A
-  participant who joins ten minutes in then appears at the start of the merged
-  transcript. Placing each packet on the clock it carries makes the merge
-  correct by construction rather than by correction.
+A worker thread reduces each closed segment.
+To reduce thirty seconds of audio takes about seventy milliseconds, and a
+packet comes every twenty.
+On the router thread of py-cord, this would stop the receive each time a
+person stops to speak.
 
-A closed segment is handed to a worker thread that reduces it. Reducing thirty
-seconds of audio measures about seventy milliseconds and packets arrive every
-twenty, so doing it where the segment closes would stall py-cord's router
-thread every time somebody stopped speaking.
-
-The clock is a constructor argument. Tests drive segmentation with scripted
-timestamps and never sleep.
-
----
-
-## 2. Converting, `audio.py`
-
-Whisper consumes 16 kHz mono float32. The conversion is exactly 3:1, and runs
-in process with numpy: a one-hour call yields several hundred segments, and
-spawning a resampler per segment would dominate the total.
-
-It runs in two parts, as early as each can. Holding a whole call at the rate it
-arrives costs 192,000 bytes for every second of speech, and none of it can be
-released until transcription finishes, which is also when the model weights
-load. So `downmix` drops a channel as each packet arrives, reinterpreting the
-buffer as little endian int16 regardless of host byte order and discarding a
-trailing partial frame; and `downsample` drops the sample rate once a segment
-can no longer grow. What is held falls to a sixth, 32,000 bytes per second of
-speech rather than 192,000.
-
-Dropping a channel per packet is exact, because averaging a pair of samples
-depends on nothing outside that pair, so there is no state to carry across a
-packet boundary and no edge to get wrong. Dropping the rate is not, which is
-why it waits until the segment is complete. `to_float32` scales what is held to
-`[-1, 1)` when a model reads it.
-
-`resample` low-passes with a Hamming windowed sinc before decimating. Without
-that filter a 20 kHz component would fold to 4 kHz and land in the middle of
-the speech band. The filter is measured in the test suite: a 440 Hz tone
-survives with its amplitude intact while a 20 kHz tone is attenuated by about
-63 dB.
-
-`prepare_segments` discards anything shorter than `MIN_SEGMENT`. Whisper
-transcribes near-silence confidently, inventing lines like "Thank you." from
-breath noise, so brief fragments are dropped before the model sees them rather
-than filtered out of the transcript afterwards.
-
-scipy is used when it happens to be installed and is not a dependency. The
-numpy path is the one that normally runs.
+The clock is an argument of the constructor.
+The tests give it exact times and do not sleep.
 
 ---
 
-## 3. Transcribing, `transcribe.py`
+## 2. Convert, `audio.py`
 
-`TranscriptionBackend` is a protocol with one method. Three implementations
-satisfy it:
+Whisper reads 16 kHz mono float32.
+The conversion is exactly 3:1.
+numpy does it in the same process, because a call of one hour has some
+hundred segments, and a new process for each segment would take most of the
+time.
+
+The conversion has two parts, and each part runs as early as possible.
+At the rate of arrival, a call uses 192,000 bytes for each second of speech.
+`downmix` removes one channel when each packet comes.
+It reads the buffer as little-endian int16 on each host, and discards a
+partial frame at the end.
+`downsample` reduces the sample rate when a segment cannot grow.
+Then a call uses 32,000 bytes for each second of speech, a sixth.
+
+The removal of a channel for each packet is exact, because the average of two
+samples needs nothing else.
+The reduction of the rate is not exact at an edge, so it waits until the
+segment is complete.
+`to_float32` scales the audio to `[-1, 1)` when a model reads it.
+
+`resample` uses a low-pass filter, a Hamming windowed sinc, before it removes
+samples.
+Without the filter, a 20 kHz sound would move to 4 kHz, in the middle of the
+speech.
+A test measures the filter: a 440 Hz tone keeps its level, and a 20 kHz tone
+falls by about 63 dB.
+
+`prepare_segments` discards each segment that is shorter than `MIN_SEGMENT`.
+Whisper invents text from near-silence, such as "Thank you." from the sound
+of a breath.
+Thus Stenos removes short segments before the model sees them.
+
+If scipy is installed, Stenos uses it.
+It is not a dependency, and the numpy path is the usual path.
+
+---
+
+## 3. Transcribe, `transcribe.py`
+
+`TranscriptionBackend` is a protocol with one method.
+Three classes use it:
 
 | Backend | Where it runs | Notes |
 | --- | --- | --- |
-| `MLXBackend` | Apple Silicon | mlx-whisper caches the model against the repository path, so a stable path keeps the weights resident |
-| `FasterWhisperBackend` | CUDA and CPU | Constructs the model once and holds it on the instance |
-| `MockBackend` | Everywhere | Deterministic. Ships with the package so the pipeline can be exercised against an installed wheel with no weights present |
+| `MLXBackend` | Apple Silicon | mlx-whisper keeps the model by the path of its repository, so a stable path keeps the weights in memory |
+| `FasterWhisperBackend` | CUDA and CPU | Makes the model one time and keeps it |
+| `MockBackend` | All platforms | Gives fixed text. It is in the package, so the tests can run the pipeline with no weights |
 
-The model is loaded once and reused across every segment. Shelling out to a
-separate binary per segment would make process start and model load dominate
-the runtime of a call with hundreds of short clips.
+The model loads one time for all segments.
+A new process for each segment would spend most of the time to start and to
+load the model.
 
-Model repositories are mapped explicitly rather than derived from the model
-name, because the upstream names are not uniformly suffixed:
-`whisper-small-mlx` but `whisper-medium-mlx-fp32`.
+Stenos maps each model to its repository by name in a table, because the
+names of the repositories do not follow one rule:
+`whisper-small-mlx`, but `whisper-medium-mlx-fp32`.
 
-`backend_status` attempts only the import, never the model construction, so a
-diagnostic never downloads weights.
+`backend_status` only tries the import.
+It does not make the model, so a check never downloads weights.
 
-A backend returns text, and may also say how sure it was. `recognise` asks for
-the richer answer and falls back to the plain one, so the protocol stays the
-smaller of the two: every backend can transcribe, and only some can report a no
-speech probability and a token confidence. faster-whisper does, mlx-whisper
-does not through this interface, and Apple Silicon is the primary target, so
-the measurement that stands in where a backend cannot say is not a leftover.
+A backend returns text, and can also tell how sure it is.
+`recognise` asks for the full answer, and uses the text only if the backend
+cannot give more.
+faster-whisper gives a no-speech probability and a confidence.
+mlx-whisper does not give them through this interface.
 
-Those two numbers are what decides whether a line was invented, when they are
-there. Whisper's decoder uses a no speech probability above 0.6 together with
-an average log probability below -1.0 to call a segment silence, and so does
-this, on the same pair of thresholds. Both have to hold: an unsure
-transcription of real speech is somebody mumbling, and a confident
-transcription of quiet speech is somebody speaking quietly.
+When the two numbers are present, they decide whether a line is invented.
+Stenos uses the same limits as the decoder of Whisper: a no-speech
+probability above 0.6 and an average log probability below -1.0.
+Both must be true.
+An unsure transcription of real speech is a person who mumbles.
+A sure transcription of quiet speech is a person who speaks quietly.
 
 ---
 
-## 4. Merging and writing, `transcript.py`
+## 4. Merge and write, `transcript.py`
 
-Segments from every speaker are flattened to `(start, user_id, text)`, sorted
-by offset, and rendered:
+Stenos puts the segments of all speakers in one list, sorts them by time, and
+writes them:
 
 ```
 [00:04:12] Alpha: so about the asset pipeline
 [00:04:19] Bravo: which part broke
 ```
 
-Names come from a cache populated while recording, because a participant may
-disconnect before the call ends, after which the guild no longer resolves them.
+The names come from a cache that Stenos fills during the recording.
+A person can leave before the call ends, and then the server cannot give the
+name.
+`name_the_unnamed` looks up each speaker that the cache does not have.
 
-Three portability decisions live here, each covered by the compatibility suite:
+Three decisions make the files the same on each platform.
+The compatibility tests check each one.
 
-- Filenames are sanitised on **every** platform, not only on Windows, so a
-  transcript recorded on Linux can be copied to Windows unchanged. A reserved
-  device name is escaped by prefix rather than suffix, because Windows resolves
-  the device from the component before the first dot: `NUL.txt` is still the
-  NUL device.
-- Timestamps use ISO 8601 **basic** form. The extended form embeds colons,
-  which are illegal in Windows filenames.
-- Files are opened with an explicit encoding and `newline="\n"`. Windows
-  otherwise writes the system code page and translates line endings, so the
-  same call would produce different bytes on different hosts.
+- Stenos makes each file name safe on **each** platform, not only on Windows.
+  Thus a transcript from Linux can go to Windows with no change.
+  A reserved device name gets a prefix, not a suffix, because Windows reads
+  the device from the part before the first dot: `NUL.txt` is the NUL device.
+- The time uses the ISO 8601 **basic** form.
+  The extended form has colons, which Windows does not accept in file names.
+- Stenos opens each file with an explicit encoding and `newline="\n"`.
+  Without this, Windows writes its own code page and changes the line endings.
 
-`KEEP_AUDIO` adds a WAV per participant beside the transcript, through
-`write_speaker_wav`, laid out on the call's timeline with silence in the gaps
-so the sidecar's offsets index into it. It takes the transcript's stem rather
-than working one out, since a stem already taken carries a counter and the two
-would otherwise diverge.
+`render_srt`, `render_vtt`, and `render_markdown` write the other formats.
+`write_extra_formats` in `pipeline.py` writes the ones that `OUTPUT_FORMATS`
+asks for.
 
-**A recording that fits in memory writes nothing while it runs.** Every file
-such a call produces is created after it ends. The transcript and the sidecar
-are one write each; the audio is streamed a segment at a time, so an hour of it
-never has to exist in memory twice. A call that captured nothing writes nothing
-at all. Measured on an hour with four speakers, that is about 220 KB in two
-files, or 461 MB in six when the audio is kept, since a participant's file
-spans the whole call whether they spoke through it or not.
+`KEEP_AUDIO` adds one WAV file for each speaker, through `write_speaker_wav`.
+Each file is on the timeline of the call, with silence in the gaps, so the
+times in the sidecar point into it.
+The file takes the stem of the transcript, because a stem that is in use has a
+counter.
 
-That property is what an unattended host on a small disk is given, and it holds
-only while the memory holds. Past `MAX_BUFFER_MB` the recording continues on
-disk instead of ending, which is the subject of the next section. Nothing is
-created until that happens, so a host with the memory for its calls never finds
-out the machinery is there.
-
----
-
-## 6. Outgrowing memory, `spill.py`
-
-A reduced segment costs 32,000 bytes for every second of speech and stays
-resident until transcription, so a call holds about 115 MB per hour of speech.
-On a server that is nothing. On a host with a gigabyte it is the whole machine,
-and until `0.2.3` crossing `MAX_BUFFER_MB` ended the call, which on that host
-is most of a meeting.
-
-Past the ceiling each segment moves to disk as it closes and the memory is
-released, so what is resident falls to the segments still open, at most
-`MAX_SEGMENT` per speaker. `MAX_DISK_MB` is what ends a recording now, counting
-both halves.
-
-Three things make the change smaller than it looks:
-
-- **Every reader already went through `Segment.snapshot`.** Spilling is one
-  more thing that answers there, so transcription, the WAV writer and the
-  sidecar cannot tell where the audio lives.
-- **The reducer already visits every segment that can no longer grow.** That is
-  where the spill happens, on the same worker and for the same reason: it is
-  off py-cord's router thread.
-- **Only settled segments move.** `extend` appends to the buffer a spill
-  empties, so moving an open segment would write out what it holds and then
-  collect the rest of that speaker's sentence into a buffer nothing reads.
-
-Entering the spilling state is one way. A recording that crossed the mark will
-cross it again the moment anything is held back, and alternating would leave
-half a call in each place for no gain.
-
-### What is on disk
-
-One append-only file of samples per participant, plus a manifest of one JSON
-object per line, in a `.partial` directory beside the transcripts. Both choices
-are about a process that does not survive the call:
-
-- **Samples are written before the line describing them.** The only tear a
-  crash can leave is bytes nobody accounts for, which recovery discards. The
-  reverse would be a record pointing past the end of a file, which cannot be
-  told from corruption.
-- **A line per record rather than one document.** Appending to JSON means
-  rewriting it, and a call with hundreds of segments would rewrite a growing
-  file hundreds of times. A torn final line is dropped and costs one segment.
-
-Writes are flushed and not synced. A killed process loses nothing; a host that
-loses power loses whatever the kernel had not written yet. An fsync per segment
-on the hardware this exists for would cost more than the ceiling it lifts.
-
-The directory is removed once the transcript is written. One still there means
-the process did not get that far, and `stenos --recover` reads it back through
-the same pipeline, producing the file the call would have produced. That is
-what the manifest carries the channel, the start time and the display names
-for: none of it can be recovered from the samples, and a participant who has
-since left the guild cannot be resolved again.
-
-Alongside the transcript body, `write_sidecar` produces a JSON sidecar
-(`build_sidecar`) for downstream tooling with the following schema:
-
-- `version`: integer schema version, currently 1
-- `channel`: recorded channel name
-- `recorded_at`: ISO 8601 UTC timestamp
-- `duration`: call duration in seconds rounded to three decimal places
-- `backend`: transcription backend used
-- `model`: model name
-- `speakers`: map of string user IDs to display names
-- `segments`: list of segment dictionaries sorted by offset, each containing:
-  - `user_id`: integer participant ID
-  - `speaker`: display name or fallback
-  - `start`: start offset in seconds rounded to three decimal places
-  - `duration`: segment duration in seconds rounded to three decimal places
-  - `text`: transcribed text
-  - `suppressed`: optional string reason, present only when the segment was suppressed
-  - `no_speech`: optional probability the model gave that the segment holds no
-    speech, present only when the backend reports one
-  - `logprob`: optional average token log probability, present on the same
-    terms
+**A recording that fits in memory writes nothing while it runs.**
+Stenos makes each file after the call ends.
+The audio goes to disk one segment at a time, so one hour of audio is never in
+memory two times.
+A call that captured nothing writes nothing.
+A call of one hour with four speakers writes about 220 KB in two files, or
+461 MB in six files when Stenos keeps the audio.
 
 ---
 
-## 7. Commands, `bot.py`
+## 5. Too large for memory, `spill.py`
 
-`run_pipeline`, in `pipeline.py`, is a plain function taking a sink, a name cache, and a config.
-It is deliberately separate from the command handlers, which is what lets the
-whole path run offline in tests and on a worker thread at runtime.
+A reduced segment uses 32,000 bytes for each second of speech, and stays in
+memory until the transcription.
+Thus a call holds about 115 MB for each hour of speech.
+On a host with one gigabyte, that is too much.
 
-Transcription is dispatched with `asyncio.to_thread`. Blocking the event loop
-for minutes would stop the gateway heartbeat and drop the connection.
+After `MAX_BUFFER_MB`, each segment moves to disk when it closes, and Stenos
+releases its memory.
+Then only the open segments stay in memory, at most `MAX_SEGMENT` for each
+speaker.
+`MAX_DISK_MB` stops a recording, and it counts the memory and the disk
+together.
 
-`/record start` and `/record stop` post visible, non-ephemeral messages. That is
-deliberate and is covered in the consent section of the README: there is no
-silent recording mode. The start message gates the recording rather than
-accompanying it, so a channel the bot cannot post to is a channel it does not
-record.
+- **Each reader goes through `Segment.snapshot`.**
+  A segment on disk answers there too.
+  Thus the transcription, the WAV writer, and the sidecar do not know where
+  the audio is.
+- **The reducer already visits each segment that cannot grow.**
+  The move to disk occurs there, on the same worker thread, away from the
+  router thread of py-cord.
+- **Only closed segments move.**
+  `extend` adds to the buffer that a move empties.
+  A move of an open segment would lose the rest of the sentence.
 
-A recording that received no packets is reported as such rather than presented
-as an empty transcript, and a failed transcription is reported rather than left
-as a deferred response that never resolves.
+A recording that starts to use the disk does not go back to memory.
 
-Three things end a recording, and only one of them is the stop command. The
-buffer ceiling and a lost voice connection end it too, so `finish_recording`
-holds everything the stop command did after acknowledging: a recording that
-ends itself produces the same transcript and the same message as one that was
-asked to stop, differing only in the sentence that opens it. Having no
-interaction to answer, it posts to the channel the recording was started from.
+### The files on disk
 
-The two automatic reasons are found differently. A ceiling is measured, so a
-watchdog loop measures it, every `BUFFER_CHECK_SECONDS`.
+There is one file of samples for each speaker, and a manifest with one JSON
+object on each line, in a `.partial` directory next to the transcripts.
+Both choices are for a process that stops during the call:
 
-A lost connection is harder, because the event that reports one is ambiguous
-and the worst case sends no event at all. Losing the network loses the gateway
-with it, so nothing arrives to say so; and when something does arrive, py-cord
-asks Discord to remove the bot from the channel before every reconnect, so a
-recovery and a kick look identical. The same watchdog therefore reads the voice
-connection's own state and waits `DISCONNECT_GRACE` before believing it, since
-a reconnect reads as disconnected for the whole of its attempt.
-`on_voice_state_update` only starts that clock early.
+- **The samples go to disk before the line that describes them.**
+  A crash can leave only bytes that no line describes, and the recovery
+  discards them.
+- **One line for each record, not one document.**
+  An addition to a JSON document writes all of it again.
+  A torn last line costs one segment.
 
-The exception is a move to a different channel, which a reconnect never
-produces because it rejoins the channel it left. That ends the recording at
-once.
+Stenos flushes each write and does not sync it.
+A killed process loses nothing.
+A host that loses power loses what the kernel did not write.
+An fsync for each segment costs more than the limit that it removes.
+
+Stenos removes the directory after it writes the transcript.
+If the directory stays, `stenos --recover` reads it through the same pipeline
+and writes the same files that the call would write.
+For this, the manifest keeps the channel, the start time, and the names.
+
+`build_sidecar` makes the sidecar, and `write_sidecar` writes it.
+[contract.md](contract.md#the-sidecar) lists its keys.
 
 ---
 
-## The graphical interface
+## 6. Commands, `bot.py`
+
+`run_pipeline`, in `pipeline.py`, is a function that takes a sink, a cache of
+names, and the settings.
+It is separate from the command handlers.
+Thus the tests run all of it offline, and the bot runs it on a worker thread
+with `asyncio.to_thread`.
+A block of the event loop for minutes would stop the heartbeat of the gateway
+and drop the connection.
+
+`/record start` and `/record stop` post messages that all people can see.
+There is no silent recording mode.
+`start_announced` posts the announcement before it keeps the recording.
+If the bot cannot post in a channel, it does not record that channel.
+While it records, `show_recording` adds `[recording]` to the nickname of the
+bot.
+`/record optout` adds a person to `OptOuts`, and the sink keeps no audio of
+that person.
+
+A recording that received no packets says so.
+It does not give an empty transcript.
+A failed transcription says so too.
+
+Five things end a recording, and only one of them is the stop command.
+The others are the disk limit, a lost connection, an empty channel, and a
+stop signal.
+`finish_recording` does the same work for each of them.
+Thus each one gives the same transcript and the same message.
+Only the first sentence is different.
+With no interaction to answer, the message goes to the channel where the
+recording started.
+
+A watchdog loop checks the limits every `BUFFER_CHECK_SECONDS`.
+
+A lost connection is harder to find.
+When the network is lost, the gateway is lost too, so no event comes.
+When an event comes, it is not clear: py-cord removes the bot from the
+channel before each reconnection, so a recovery and a kick look the same.
+Thus the watchdog reads the state of the voice connection and waits for
+`DISCONNECT_GRACE`.
+`on_voice_state_update` only starts that clock earlier.
+
+A move to a different channel ends the recording immediately.
+A reconnection always goes back to the same channel, so a move is real.
+
+---
+
+## The window
 
 [interface.md](interface.md) gives the design and the state of the window.
 `runner.py` runs the bot on a second thread, so that Tk can have the main
-thread. Everything it
-drives is already a function taking values and returning values, which is the
-reason the seams above were built the way they were.
+thread.
+The window uses the same functions as the commands.
 
 ---
 
-## Adding a backend
+## Add a backend
 
-1. Implement `transcribe(audio, language) -> str` and a `name` attribute.
+1. Write a class with `transcribe(audio, language) -> str` and a `name`
+   attribute.
 2. Add an import helper that raises `BackendUnavailableError` with an install
-   instruction, following `_load_mlx_whisper`.
-3. Extend `resolve_backend` in `config.py` if it should be selected
-   automatically on some platform.
-4. Add the dependency as an optional extra in `pyproject.toml`, never as a core
-   one. Continuous integration must never pull model weights.
+   instruction, as `_load_mlx_whisper` does.
+3. Change `resolve_backend` in `config.py` if a platform must select it
+   automatically.
+4. Add the dependency as an optional extra in `pyproject.toml`, not as a core
+   dependency.
+   CI must not download model weights.
