@@ -197,6 +197,7 @@ No test opens a gateway, a voice connection, or a model.
 | Page | Contents |
 | --- | --- |
 | [Install](docs/INSTALL.md) | Platforms, the executable, a source install, the Discord bot, a host that stays awake |
+| [Container](docs/docker.md) | The image, Compose, and the files of a container |
 | [Configuration](docs/configuration.md) | Each setting and when to change it |
 | [Architecture](docs/architecture.md) | How a call becomes a transcript |
 | [Interface](docs/interface.md) | The design of the window |

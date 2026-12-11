@@ -159,3 +159,7 @@ Then only the part after the fault is lost.
 
 If no stop message comes, the process stopped.
 The power settings above prevent this.
+
+## Run in a container
+
+[docker.md](docker.md) tells how to run Stenos in a container.
