@@ -85,12 +85,14 @@ On 2026-12-11, on macOS arm64 with Python 3.13:
 - [x] Sign the Windows executable when the secrets exist.
 - [ ] Add the Windows secrets. This needs a code signing certificate.
 - [x] Write the winget manifests and the Homebrew formula for each release.
-- [ ] Submit them to `microsoft/winget-pkgs` and to a tap. This needs a
-      person, after a stable release.
+- [x] The formula of 1.0.0 is in the tap `Stiven-Gjekaj/homebrew-tap`.
+- [ ] The winget manifests of 1.0.0 wait for review in
+      microsoft/winget-pkgs#503856.
 - [x] A workflow that publishes to PyPI when a person publishes a release.
-- [ ] Set up the trusted publisher on PyPI and set `PUBLISH_PYPI`.
-      This needs a person.
-- [x] #14 stays open for a first time contributor.
+- [x] The trusted publisher is on PyPI, `PUBLISH_PYPI` is set, and 1.0.0 is
+      on PyPI.
+- [x] #14: each action is pinned to a commit. The owner asked for this work,
+      so it was not left for a first time contributor.
 
 ## Phase 5: Version 1.0.0
 

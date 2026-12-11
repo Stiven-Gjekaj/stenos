@@ -123,6 +123,13 @@ On Windows, in PowerShell:
 irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1 | iex
 ```
 
+Or install from PyPI or Homebrew:
+
+```sh
+uv tool install "stenos[mlx]"            # Apple Silicon; use [cuda] on other platforms
+brew install stiven-gjekaj/tap/stenos    # Apple Silicon and Linux
+```
+
 The script compares the download with the published checksum.
 There are executables for Linux on x86-64 and arm64, macOS on Apple Silicon,
 and Windows on x86-64.

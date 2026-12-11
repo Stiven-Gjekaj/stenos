@@ -54,6 +54,24 @@ Run `install.sh --help` for all of the options.
 Each executable has its own copy of libopus and of `faster-whisper`.
 Stenos downloads the model weights on first use and keeps them in a cache.
 
+## From PyPI or Homebrew
+
+With [uv](https://docs.astral.sh/uv/), install the command and a backend:
+
+```sh
+uv tool install "stenos[mlx]"     # Apple Silicon
+uv tool install "stenos[cuda]"    # other platforms, on CUDA or the CPU
+```
+
+With Homebrew, on Apple Silicon or Linux:
+
+```sh
+brew install stiven-gjekaj/tap/stenos
+```
+
+The Homebrew formula installs the standalone executable.
+libopus is still necessary for an install from PyPI: see the table below.
+
 ## From source
 
 Use a source install on Apple Silicon.
