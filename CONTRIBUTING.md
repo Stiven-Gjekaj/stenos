@@ -1,43 +1,47 @@
 # Contributing to Stenos
 
-Thanks for your interest in Stenos, a Discord bot that records each voice
-participant separately and transcribes the call locally. Contributions of all
-kinds are welcome: bug reports, documentation fixes, platform support, and
-features.
+Thank you for your interest in Stenos.
+Stenos is a Discord bot that records each person in a voice call on a
+separate stream and transcribes the call on the same machine.
+All contributions are welcome: bug reports, documentation, platform support,
+and features.
 
 ## Ways to contribute
 
-- Report a bug or request a feature by opening an issue.
+- Open an issue to report a bug or to ask for a feature.
 - Improve the documentation in `docs/` or the README.
-- Add a transcription backend, following the guide at the end of
-  [docs/architecture.md](docs/architecture.md).
-- Widen platform coverage in `tests/compat/`.
+- Add a transcription backend.
+  The end of [docs/architecture.md](docs/architecture.md) tells how.
+- Add platform checks in `tests/compat/`.
+- Record a real call with two or more people, and report the result in
+  [issue #4](https://github.com/Stiven-Gjekaj/stenos/issues/4).
+  [docs/live-test.md](docs/live-test.md) gives the steps.
 
-Before starting significant work, please open an issue to discuss it, so we can
-agree on the approach before you spend time on a pull request.
+Before you start a large change, open an issue.
+Then we agree on the approach before you write the code.
 
 ## Development setup
 
-You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later. libopus is
-needed for anything touching voice receive.
+You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later.
+Voice receive needs libopus.
 
     git clone https://github.com/Stiven-Gjekaj/stenos
     cd stenos
     sudo apt install -y libopus0 libsodium23   # or: brew install opus
     uv sync
 
-A plain `uv sync` installs neither transcription backend. That is deliberate:
-continuous integration must never download model weights. Add `--extra mlx` on
-Apple Silicon or `--extra cuda` elsewhere when you want to run a real
-transcription.
+A plain `uv sync` installs no transcription backend.
+This is intentional: CI must not download model weights.
+To run a real transcription, add `--extra mlx` on Apple Silicon or
+`--extra cuda` on other platforms.
 
-Confirm the result:
+Check the result:
 
     uv run stenos --check
 
 ## Before you open a pull request
 
-Every change must keep the project green. Run these locally, exactly as CI does:
+Run these commands. CI runs the same commands.
 
     uv run ruff check .
     uv run ruff format --check .
@@ -45,67 +49,83 @@ Every change must keep the project green. Run these locally, exactly as CI does:
     uv run pytest
     uv run pytest tests/compat -m compat
 
-Install the hooks so the first two run before each commit rather than in CI:
+Install the hooks, so that the first two commands run before each commit:
 
     uv run pre-commit install
 
-- `pytest` runs the unit suite. Coverage must stay above 70 percent.
-- `pytest tests/compat -m compat` runs the cross-platform checks. They are
-  excluded from the default run because they assert things about the host, such
-  as whether libopus is installed.
-- No test may open a gateway, a voice connection, or a model. Mock the backend
-  with `MockBackend`, which ships with the package for exactly this reason.
+- `pytest` runs the unit tests. The coverage must stay above 70 percent.
+- `pytest tests/compat -m compat` runs the platform checks.
+  The default run does not include them, because they check the host, for
+  example whether libopus is installed.
+- A test must not open a gateway, a voice connection, or a model.
+  Use `MockBackend` in place of a real backend.
+  The package includes it for this purpose.
 
-If you change how audio is segmented, converted, or merged, add cases that pin
-the behaviour rather than describe it. The sink takes an injectable clock so
-segmentation can be driven by scripted timestamps with no sleeping, and the
-existing tests in `tests/test_sink.py` show the pattern.
+If you change how Stenos cuts, converts, or merges audio, add tests that fix
+the behaviour.
+The sink takes a clock as an argument.
+Thus a test gives it exact times and does not sleep.
+`tests/test_sink.py` shows the pattern.
+
+## Workflows
+
+| Workflow | Trigger | Purpose |
+| --- | --- | --- |
+| `ci` | push, pull request | Lint, type check, and test on Python 3.11 to 3.13, with a coverage floor of 70 percent |
+| `platforms` | push to `main`, pull request, weekly | Build the wheel, install it, and run the tests on five combinations of platform and Python |
+| `compat` | push to `main`, pull request, weekly | Run the offline pipeline on Linux, macOS, and Windows |
+| `release` | a tag that starts with `v` | Build an executable for each platform and make a draft release |
+| `cleanup` | by hand | Remove a release, and its tag if you ask for it |
+
+Set branch protection on `main` so that `lint`, `typecheck`, and `test` must
+pass before a merge.
 
 ## Coding style
 
-- Match the surrounding code. The project favours small, focused functions and
-  clear names over cleverness.
-- Type hints throughout. `mypy` runs over `src/` with untyped definitions
-  disallowed.
-- Add dependencies sparingly. Stenos has four direct runtime dependencies, and
-  both transcription backends are optional extras. A pull request that adds one
-  should justify the need and prefer the standard library where practical.
-- Write documentation and comments in plain prose. Do not use em-dashes or
-  emoji in source, docs, commit messages, or examples. Do not use real people's
-  names in examples; the placeholders are Alpha, Bravo, Charlie, and Delta.
+- Write code that looks like the code around it.
+  Use small functions and clear names.
+- Use type hints. `mypy` checks `src/` and refuses a function with no types.
+- Add a dependency only when it is necessary.
+  Stenos has four direct runtime dependencies, and both transcription backends
+  are optional extras.
+  A pull request that adds a dependency must give the reason.
+- Write the documentation, the comments, and the commit messages in ASD-STE100
+  Simplified Technical English. [AGENTS.md](AGENTS.md) gives the rules.
+- Do not use an em-dash or an emoji.
+- Do not use the names of real people in examples.
+  Use Alpha, Bravo, Charlie, and Delta.
 
-## Versioning and commit messages
+## Commits
 
-Versions have four components, `X.N.V.M`, described in the versioning section of
-the README. `M` increments on every commit, and the version in `pyproject.toml`
-is the single source of truth.
+- Each commit has one change.
+- Put the code and its tests in the same commit.
+- Put the documentation in a different commit.
+- Start the subject with a type: `feat`, `fix`, `docs`, `test`, `ci`, `build`,
+  `refactor`, or `chore`.
+- Write the subject in the present tense, with no full stop at the end, in 72
+  characters or fewer.
+- Do not put a version number in the subject.
+  A commit does not change the version.
+  [docs/releasing.md](docs/releasing.md) tells when the version changes.
+- Do not add co-author lines or a line that names a tool.
 
-Each commit subject begins with the version that commit produces:
+An example:
 
-    0.1.1.4: add gap-based segment boundary detection to sink
+    feat: stop a recording when the channel stays empty
 
-    Open a new segment when the interval since a user's previous packet
-    exceeds SEGMENT_GAP. Discord transmits only during speech, so packet
-    gaps delimit utterances without a separate voice activity pass.
+    The bot recorded silence until a person ran /record stop. EMPTY_TIMEOUT
+    now ends the recording after the last person leaves.
 
-- Bump the version in `pyproject.toml` in the same commit as the change it
-  describes, never in a separate one, and run `uv lock` so the lock agrees.
-- Keep each commit to one logical change. A module and its tests are two
-  commits, and neither may leave the tree failing.
-- The subject is imperative, present tense, no trailing period, 72 characters at
-  most. The body is required and explains what changed and why.
-- Do not add co-author trailers or tool attribution.
+Add an entry to [CHANGELOG.md](CHANGELOG.md) for each change that a user can
+see.
+The release notes come from that file.
 
-Add a section to [CHANGELOG.md](CHANGELOG.md) for anything a user would notice.
-Release notes are read from that file, so it is written for a person rather
-than generated from history.
+## Report a security problem
 
-## Reporting security issues
-
-Please do not open a public issue for a security problem. See
-[SECURITY.md](SECURITY.md) for how to report it privately.
+Do not open a public issue for a security problem.
+[SECURITY.md](SECURITY.md) tells how to report it privately.
 
 ## Code of conduct
 
-By taking part in this project you agree to abide by the
+When you take part in this project, you agree to obey the
 [Code of Conduct](CODE_OF_CONDUCT.md).
