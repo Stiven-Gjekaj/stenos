@@ -55,3 +55,19 @@ def test_kept_audio_reads_back_as_segments(tmp_path: Path) -> None:
 
     assert [segment.user_id for segment in segments] == [11, 11]
     assert [round(segment.start) for segment in segments] == [0, 10]
+
+
+def test_each_model_is_warm_before_the_clock_starts() -> None:
+    calls: list[str] = []
+
+    class Counting(MockBackend):
+        def transcribe(self, audio: object, language: str | None = None) -> str:
+            calls.append("call")
+            return "text"
+
+    clock = ticks(0.0, 1.0)
+    segments = [speech(11, 0.0, 1)]
+    measure(segments, ["tiny"], loader=lambda _model: Counting(), clock=lambda: next(clock))
+
+    # One call before the clock and one timed call for the one segment.
+    assert len(calls) == 2

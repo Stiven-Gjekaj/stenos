@@ -68,6 +68,10 @@ def measure(
     results: list[Measurement] = []
     for model in models:
         backend = loader(model)
+        # mlx-whisper loads the weights on the first call, not when the
+        # backend is made. One untimed segment keeps the load out of the time.
+        if segments:
+            transcribe_segments(segments[:1], backend, language=language)
         started = clock()
         transcribe_segments(segments, backend, language=language)
         results.append(
