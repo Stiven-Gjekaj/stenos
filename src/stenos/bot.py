@@ -95,6 +95,7 @@ __all__ = [
     "name_the_unnamed",
     "output_state",
     "prepare_voice",
+    "recording_nickname",
     "recover",
     "register_commands",
     "run_pipeline",
@@ -283,6 +284,11 @@ class RecordingSession:
     outage_since: float | None = None
     #: When the channel was first seen with nobody in it but bots, or None.
     empty_since: float | None = None
+    #: The nickname of the bot before the recording, to put back at the end.
+    #: None means that the bot had no nickname.
+    previous_nick: str | None = None
+    #: Whether the nickname shows the recording now.
+    marked: bool = False
 
     def elapsed(self) -> float:
         """Seconds since recording began."""
@@ -1066,7 +1072,43 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 f"so the recording did not start."
             )
         self.keep_recording(session)
+        await self.show_recording(session)
         return session
+
+    async def show_recording(self, session: RecordingSession) -> None:
+        """Show in the nickname of the bot that it records.
+
+        A person who joins the channel later did not see the announcement.
+        The member list shows the nickname to each person in the server.
+        The bot needs the Change Nickname permission for this. Without it,
+        the recording continues and only the log says so.
+        """
+        me = getattr(session.guild, "me", None)
+        if me is None:
+            return
+        current = getattr(me, "nick", None)
+        name = current or str(getattr(me, "display_name", "") or "Stenos")
+        try:
+            await me.edit(nick=recording_nickname(name))
+        except Exception as error:
+            log.info("Could not change the nickname to show the recording: %s", error)
+            return
+        session.previous_nick = current
+        session.marked = True
+
+    async def hide_recording(self, session: RecordingSession) -> None:
+        """Put back the nickname that the bot had before the recording."""
+        if not session.marked:
+            return
+        me = getattr(session.guild, "me", None)
+        if me is None:
+            return
+        try:
+            await me.edit(nick=session.previous_nick)
+        except Exception as error:
+            log.info("Could not put back the nickname: %s", error)
+            return
+        session.marked = False
 
     def keep_recording(self, session: RecordingSession) -> None:
         """Register a recording that has been announced, so it can be stopped."""
@@ -1174,6 +1216,7 @@ async def finish_recording(
     except Exception as error:
         log.warning("Stopping the recording failed: %s", error)
     session.sink.cleanup()
+    await bot.hide_recording(session)
 
     # Read before disconnecting. The connection state is gone afterwards, and
     # it is the only account of why a recording captured nothing.
@@ -1384,6 +1427,18 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
         )
 
     return group
+
+
+#: Added to the nickname of the bot while it records.
+RECORDING_MARK = " [recording]"
+
+#: The longest nickname that Discord accepts.
+NICKNAME_LIMIT = 32
+
+
+def recording_nickname(name: str) -> str:
+    """The nickname that shows a recording, short enough for Discord."""
+    return name[: NICKNAME_LIMIT - len(RECORDING_MARK)] + RECORDING_MARK
 
 
 def announcement(channel_name: str) -> str:

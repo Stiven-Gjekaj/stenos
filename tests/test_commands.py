@@ -2146,3 +2146,63 @@ def test_a_transcript_too_large_for_a_zip_says_where_it_is(tmp_path: Path) -> No
     assert str(result.transcript_path) in note
     # A zip that cannot go does not stay on the disk.
     assert not result.transcript_path.with_suffix(".zip").exists()
+
+
+# The nickname that shows a recording.
+
+
+class FakeMe:
+    def __init__(self, nick: str | None, *, refuse: bool = False) -> None:
+        self.nick = nick
+        self.display_name = nick or "Stenos"
+        self.refuse = refuse
+        self.edits: list[str | None] = []
+
+    async def edit(self, *, nick: str | None) -> None:
+        if self.refuse:
+            raise RuntimeError("Missing Permissions")
+        self.edits.append(nick)
+        self.nick = nick
+
+
+def guild_with(me: FakeMe) -> FakeGuild:
+    guild = FakeGuild(1)
+    guild.me = me  # type: ignore[attr-defined]
+    return guild
+
+
+async def test_the_nickname_shows_a_recording_and_comes_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bot_module, "load_backend", lambda *_args: MockBackend())
+    bot = make_bot(tmp_path)
+    me = FakeMe(None)
+    channel = FakeVoiceChannel(2, "general", [])
+    guild = guild_with(me)
+    session = await bot.start_announced(channel, text_channel=FakeTextChannel(), guild=guild)
+
+    assert me.nick == "Stenos [recording]"
+
+    feed(session)
+    await bot.stop_and_report(1)
+
+    assert me.edits == ["Stenos [recording]", None]
+
+
+async def test_a_nickname_that_cannot_change_does_not_stop_the_recording(tmp_path: Path) -> None:
+    bot = make_bot(tmp_path)
+    me = FakeMe("Scribe", refuse=True)
+    channel = FakeVoiceChannel(2, "general", [])
+
+    guild = guild_with(me)
+    session = await bot.start_announced(channel, text_channel=FakeTextChannel(), guild=guild)
+
+    assert bot.sessions[1] is session
+    assert session.marked is False
+
+
+def test_a_long_name_fits_the_limit_of_discord() -> None:
+    nickname = bot_module.recording_nickname("A" * 40)
+
+    assert len(nickname) == 32
+    assert nickname.endswith(" [recording]")
