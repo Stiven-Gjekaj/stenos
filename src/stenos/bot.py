@@ -85,6 +85,7 @@ __all__ = [
     "StenosBot",
     "announcement",
     "build_bot",
+    "build_parser",
     "combine_progress",
     "deliverable",
     "describe_environment",
@@ -1516,8 +1517,8 @@ def prepare_voice() -> None:
     certificate_bundle()
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Entry point for the stenos command."""
+def build_parser() -> argparse.ArgumentParser:
+    """The command line of stenos. docs/contract.md lists each option."""
     parser = argparse.ArgumentParser(
         prog="stenos",
         description=(
@@ -1560,6 +1561,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=["text", "json"],
         help="text for a person, json for a program that reads the log (default: text)",
     )
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Entry point for the stenos command."""
+    parser = build_parser()
     args = parser.parse_args(argv)
 
     configure_logging(args.log_level, args.log_format)
