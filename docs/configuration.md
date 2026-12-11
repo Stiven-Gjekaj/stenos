@@ -17,9 +17,9 @@ If a value is not correct, Stenos stops and names the setting.
 **Required.** The token of the bot, from the Discord developer portal.
 
 There is no default.
-`stenos --help`, `stenos --version`, and `stenos --transcribe` work without a
-token.
-The other commands need it.
+`stenos --help`, `stenos --version`, `stenos --interface`,
+`stenos --transcribe`, and `stenos --recover` work without a token.
+The bot and `stenos --check` need it.
 
 ### `GUILD_ID`
 
