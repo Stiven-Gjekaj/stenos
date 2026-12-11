@@ -23,6 +23,9 @@ __all__ = [
     "format_timestamp",
     "merge",
     "render",
+    "render_markdown",
+    "render_srt",
+    "render_vtt",
     "resolve_speaker",
     "sanitize_filename",
     "speaker_from_filename",
@@ -233,6 +236,55 @@ def render(lines: Iterable[TranscriptLine]) -> str:
         f"{format_timestamp(line.start)} {display_name(line.speaker)}: {line.text}\n"
         for line in lines
     )
+
+
+#: The shortest time that a subtitle stays on the screen, in seconds.
+_MIN_CUE = 1.0
+
+
+def _cue_time(seconds: float, separator: str) -> str:
+    """A subtitle time, such as 00:01:02,500 for SRT or 00:01:02.500 for WebVTT."""
+    milliseconds = max(0, round(seconds * 1000))
+    hours, rest = divmod(milliseconds, 3_600_000)
+    minutes, rest = divmod(rest, 60_000)
+    secs, millis = divmod(rest, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d}{separator}{millis:03d}"
+
+
+def _cue_end(line: TranscriptLine) -> float:
+    return line.start + max(line.duration, _MIN_CUE)
+
+
+def render_srt(lines: Iterable[TranscriptLine]) -> str:
+    """The transcript as SubRip subtitles, one cue for each line."""
+    cues = []
+    for index, line in enumerate(lines, start=1):
+        start = _cue_time(line.start, ",")
+        end = _cue_time(_cue_end(line), ",")
+        cues.append(f"{index}\n{start} --> {end}\n{display_name(line.speaker)}: {line.text}\n")
+    return "\n".join(cues)
+
+
+def render_vtt(lines: Iterable[TranscriptLine]) -> str:
+    """The transcript as WebVTT subtitles, with a voice tag for each speaker."""
+    cues = ["WEBVTT\n"]
+    for line in lines:
+        start = _cue_time(line.start, ".")
+        end = _cue_time(_cue_end(line), ".")
+        # A voice tag ends at ">", so the name must not hold one.
+        speaker = display_name(line.speaker).replace(">", "")
+        text = line.text.replace("-->", "->")
+        cues.append(f"{start} --> {end}\n<v {speaker}>{text}\n")
+    return "\n".join(cues)
+
+
+def render_markdown(lines: Iterable[TranscriptLine], *, title: str) -> str:
+    """The transcript as Markdown, with a title and one item for each line."""
+    body = "".join(
+        f"- **{format_timestamp(line.start)[1:-1]} {display_name(line.speaker)}:** {line.text}\n"
+        for line in lines
+    )
+    return f"# {title}\n\n{body}"
 
 
 def write_transcript(path: Path, lines: Iterable[TranscriptLine]) -> Path:

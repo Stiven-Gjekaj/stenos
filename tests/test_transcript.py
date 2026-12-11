@@ -15,6 +15,9 @@ from stenos.transcript import (
     display_name,
     merge,
     render,
+    render_markdown,
+    render_srt,
+    render_vtt,
     write_sidecar,
     write_transcript,
 )
@@ -354,3 +357,43 @@ def test_a_merged_line_keeps_the_length_of_its_audio() -> None:
     lines = merge([TranscribedSegment(user_id=11, start=2.0, duration=3.5, text="hello")], {})
 
     assert lines[0].duration == 3.5
+
+
+# Subtitles and Markdown.
+
+
+def two_lines() -> list[TranscriptLine]:
+    return [
+        TranscriptLine(start=4.25, user_id=11, speaker="Alpha", text="hello", duration=2.0),
+        TranscriptLine(start=3725.0, user_id=12, speaker="Bravo", text="yes", duration=0.2),
+    ]
+
+
+def test_srt_has_numbered_cues_with_comma_times() -> None:
+    assert render_srt(two_lines()) == (
+        "1\n00:00:04,250 --> 00:00:06,250\nAlpha: hello\n"
+        "\n"
+        "2\n01:02:05,000 --> 01:02:06,000\nBravo: yes\n"
+    )
+
+
+def test_vtt_has_a_header_and_a_voice_for_each_speaker() -> None:
+    assert render_vtt(two_lines()) == (
+        "WEBVTT\n"
+        "\n"
+        "00:00:04.250 --> 00:00:06.250\n<v Alpha>hello\n"
+        "\n"
+        "01:02:05.000 --> 01:02:06.000\n<v Bravo>yes\n"
+    )
+
+
+def test_vtt_text_cannot_end_a_cue_or_a_voice_tag() -> None:
+    line = TranscriptLine(start=0, user_id=1, speaker="A>B", text="a --> b", duration=1)
+
+    assert "<v AB>a -> b" in render_vtt([line])
+
+
+def test_markdown_has_a_title_and_an_item_for_each_line() -> None:
+    assert render_markdown(two_lines(), title="general, 2026-08-09 15:00") == (
+        "# general, 2026-08-09 15:00\n\n- **00:00:04 Alpha:** hello\n- **01:02:05 Bravo:** yes\n"
+    )
