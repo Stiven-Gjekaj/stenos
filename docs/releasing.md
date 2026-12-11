@@ -59,7 +59,7 @@ Each item must be true.
    It checks that each executable starts, loads libopus, and loads its
    transcription backend.
 5. The workflow makes a draft release with the executables, the installers,
-   and one `SHA256SUMS` file.
+   one `SHA256SUMS` file, the winget manifests, and the Homebrew formula.
 6. Read the draft on the Releases page.
    Publish it when it is correct.
 
@@ -67,6 +67,56 @@ A tag with a pre-release part, such as `v1.0.0-rc.1`, makes a pre-release on
 GitHub.
 The installers skip a pre-release unless the person asks for one with
 `--pre`.
+
+## Signing
+
+The release workflow signs the executables when these repository secrets
+exist.
+Without them, it makes executables that are not signed.
+
+| Secret | Contents |
+| --- | --- |
+| `APPLE_CERTIFICATE_P12_BASE64` | A Developer ID Application certificate and its key, as a `.p12` file in base64 |
+| `APPLE_CERTIFICATE_PASSWORD` | The password of the `.p12` file |
+| `APPLE_SIGNING_IDENTITY` | The name of the certificate, such as `Developer ID Application: Name (TEAMID)` |
+| `APPLE_ID` | The Apple ID that sends the executable to notarization |
+| `APPLE_TEAM_ID` | The team ID of the Apple developer account |
+| `APPLE_APP_PASSWORD` | An app-specific password of that Apple ID |
+| `WINDOWS_CERTIFICATE_PFX_BASE64` | A code signing certificate as a `.pfx` file in base64 |
+| `WINDOWS_CERTIFICATE_PASSWORD` | The password of the `.pfx` file |
+
+Apple notarizes the macOS executable.
+A bare executable cannot hold the ticket, so macOS gets the ticket online the
+first time that a person runs it.
+
+## PyPI
+
+The `pypi` workflow publishes the wheel when a person publishes a release.
+Set it up one time:
+
+1. On PyPI, add a trusted publisher for the project `stenos`: the owner
+   `Stiven-Gjekaj`, the repository `stenos`, the workflow `pypi.yml`, and the
+   environment `pypi`.
+2. On GitHub, make an environment with the name `pypi`.
+3. Set the repository variable `PUBLISH_PYPI` to `true`.
+
+An upload to PyPI cannot be undone.
+A version that is on PyPI cannot be uploaded again, also after a deletion.
+
+## winget and Homebrew
+
+The draft release has four extra files.
+After you publish the release, submit them:
+
+- **winget.** Fork `microsoft/winget-pkgs`.
+  Put the three `Stiven-Gjekaj.Stenos*.yaml` files in
+  `manifests/s/Stiven-Gjekaj/Stenos/<version>/`, and open a pull request.
+  Check them first with `winget validate` on Windows.
+- **Homebrew.** Make the repository `Stiven-Gjekaj/homebrew-tap` one time.
+  Put `stenos.rb` in its `Formula/` directory and push.
+  Then a person installs with `brew install stiven-gjekaj/tap/stenos`.
+
+Do not submit a pre-release to winget or Homebrew.
 
 ## Test the workflow without a release
 
