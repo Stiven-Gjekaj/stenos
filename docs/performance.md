@@ -23,3 +23,18 @@ with measurements.
 
 `small` is the default.
 After `small`, the accuracy on conversation increases slowly.
+
+## Measure on your machine
+
+1. Record one call with `KEEP_AUDIO=true`.
+   Stenos writes one WAV file for each speaker.
+2. Time each model on those files:
+
+   ```sh
+   python -m stenos.benchmark --model tiny --model small --model medium transcripts/*.wav
+   ```
+
+The script loads each model before it starts the clock, so a download is not
+in the time.
+It writes a Markdown table with the time and the speed of each model.
+Add the table to issue #12, with the chip and the backend.
