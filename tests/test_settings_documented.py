@@ -87,6 +87,7 @@ def test_the_example_file_offers_nothing_that_is_not_read() -> None:
         ("MAX_SEGMENT", settings.DEFAULT_MAX_SEGMENT),
         ("MAX_BUFFER_MB", settings.DEFAULT_MAX_BUFFER_MB),
         ("DISCONNECT_GRACE", settings.DEFAULT_DISCONNECT_GRACE),
+        ("EMPTY_TIMEOUT", settings.DEFAULT_EMPTY_TIMEOUT),
     ],
 )
 def test_the_example_states_the_default_the_code_uses(key: str, default: float) -> None:

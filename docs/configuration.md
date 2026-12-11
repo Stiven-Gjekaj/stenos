@@ -209,6 +209,19 @@ Fifteen minutes is longer than the restart of a router.
 
 Set it to `0` to wait while py-cord tries.
 
+### `EMPTY_TIMEOUT`
+
+*Default: `300` seconds. `0` waits forever.*
+
+When nobody is in the channel for this time, the recording stops.
+Stenos transcribes the audio that it has and tells the text channel.
+Bots do not count as people.
+
+A person can leave and come back.
+Thus one empty check does not stop the recording.
+Before 0.4.0, the bot recorded an empty channel until a person ran
+`/record stop`.
+
 ---
 
 ## Output

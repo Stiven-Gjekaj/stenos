@@ -69,6 +69,11 @@ DEFAULT_DISCONNECT_GRACE = 60.0
 #: Fifteen minutes comfortably outlasts a router restart. Zero removes it and
 #: waits for as long as py-cord keeps trying.
 DEFAULT_MAX_OUTAGE = 900.0
+
+#: How long a recording continues in a channel with nobody in it, in seconds.
+#: A person can leave and come back, so the recording waits. Five minutes is
+#: longer than a usual break. Zero waits forever.
+DEFAULT_EMPTY_TIMEOUT = 300.0
 DEFAULT_OUTPUT_DIR = Path("transcripts")
 
 _TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
@@ -95,6 +100,7 @@ class Config:
     max_disk_mb: float = DEFAULT_MAX_DISK_MB
     disconnect_grace: float = DEFAULT_DISCONNECT_GRACE
     max_outage: float = DEFAULT_MAX_OUTAGE
+    empty_timeout: float = DEFAULT_EMPTY_TIMEOUT
     keep_audio: bool = False
     output_dir: Path = field(default=DEFAULT_OUTPUT_DIR)
 
@@ -353,6 +359,7 @@ def load_config(
             env, "DISCONNECT_GRACE", DEFAULT_DISCONNECT_GRACE, minimum=0.0
         ),
         max_outage=_read_float(env, "MAX_OUTAGE", DEFAULT_MAX_OUTAGE, minimum=0.0),
+        empty_timeout=_read_float(env, "EMPTY_TIMEOUT", DEFAULT_EMPTY_TIMEOUT, minimum=0.0),
         keep_audio=_read_bool(env, "KEEP_AUDIO", False),
         output_dir=_read_output_dir(env),
     )

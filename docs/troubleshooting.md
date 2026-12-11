@@ -25,6 +25,7 @@ buffer limit     1024MB
 disk limit       4096MB
 disconnect grace 60s
 max outage       900s
+empty timeout    300s
 output directory transcripts
 keep audio       False
 opus loaded      True
@@ -147,6 +148,11 @@ The recording held `MAX_DISK_MB` of audio, on disk and in memory together.
 If the output directory has space, make the limit larger.
 `MAX_BUFFER_MB` does not stop a recording.
 It moves the audio to disk, and the call continues.
+
+**Nobody was in the channel.**
+The channel had no people in it for `EMPTY_TIMEOUT` seconds.
+Bots do not count.
+Set `EMPTY_TIMEOUT` to `0` to record an empty channel.
 
 **The process received a stop signal.**
 For example, a restart, `systemctl stop`, or Ctrl+C.

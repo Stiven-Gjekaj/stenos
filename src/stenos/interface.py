@@ -310,6 +310,7 @@ SETTING_FIELDS: tuple[tuple[str, str], ...] = (
     ("MAX_DISK_MB", "Disk limit (MB)"),
     ("DISCONNECT_GRACE", "Disconnect grace (s)"),
     ("MAX_OUTAGE", "Maximum outage (s)"),
+    ("EMPTY_TIMEOUT", "Empty channel timeout (s)"),
     ("OUTPUT_DIR", "Output directory"),
     ("KEEP_AUDIO", "Keep audio"),
 )
@@ -330,6 +331,7 @@ def setting_values(config: Config) -> dict[str, str]:
         "MAX_DISK_MB": f"{config.max_disk_mb:g}",
         "DISCONNECT_GRACE": f"{config.disconnect_grace:g}",
         "MAX_OUTAGE": f"{config.max_outage:g}",
+        "EMPTY_TIMEOUT": f"{config.empty_timeout:g}",
         "OUTPUT_DIR": str(config.output_dir),
         "KEEP_AUDIO": "true" if config.keep_audio else "false",
     }

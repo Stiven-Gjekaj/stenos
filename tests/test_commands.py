@@ -2014,3 +2014,88 @@ async def test_a_speaker_that_is_already_named_costs_no_request(tmp_path: Path) 
 
     assert await bot_module.name_the_unnamed(bot, session) == 0
     assert guild.fetches == []
+
+
+# Issue #16: a channel that stays empty.
+
+
+async def recording_in(tmp_path: Path, members: list[Any], **overrides: Any) -> tuple[Any, Any]:
+    bot = make_bot(tmp_path, **overrides)
+    channel = FakeVoiceChannel(2, "general", members)
+    session = await bot.start_announced(channel, text_channel=FakeTextChannel(), guild=FakeGuild(1))
+    session.voice_client.channel = channel
+    return bot, session
+
+
+async def test_a_channel_with_people_is_not_empty(tmp_path: Path) -> None:
+    bot, session = await recording_in(tmp_path, [FakeMember(11, "Alpha")])
+
+    assert await bot.deserted() == []
+    assert session.empty_since is None
+
+
+async def test_an_empty_channel_waits_before_it_stops(tmp_path: Path) -> None:
+    bot, session = await recording_in(tmp_path, [], empty_timeout=300.0)
+
+    assert await bot.deserted() == []
+    assert session.empty_since is not None
+    assert bot.sessions[1] is session
+
+
+async def test_a_channel_that_stays_empty_stops_the_recording(tmp_path: Path) -> None:
+    bot, session = await recording_in(tmp_path, [], empty_timeout=300.0)
+    await bot.deserted()
+    session.empty_since = time.perf_counter() - 301
+
+    assert await bot.deserted() == [session]
+    assert bot.sessions == {}
+
+
+async def test_a_person_who_comes_back_resets_the_clock(tmp_path: Path) -> None:
+    bot, session = await recording_in(tmp_path, [], empty_timeout=300.0)
+    await bot.deserted()
+    session.voice_client.channel.members = [FakeMember(11, "Alpha")]
+
+    await bot.deserted()
+
+    assert session.empty_since is None
+
+
+async def test_other_bots_do_not_count_as_people(tmp_path: Path) -> None:
+    other = FakeMember(99, "Music")
+    other.bot = True
+    bot, session = await recording_in(tmp_path, [other])
+
+    assert bot.people_in(session) == 0
+
+
+async def test_a_zero_timeout_records_an_empty_channel(tmp_path: Path) -> None:
+    bot, session = await recording_in(tmp_path, [], empty_timeout=0.0)
+    session.empty_since = time.perf_counter() - 10_000
+
+    assert await bot.deserted() == []
+
+
+async def test_a_channel_that_cannot_be_read_is_not_empty(tmp_path: Path) -> None:
+    # A py-cord that moves the channel must not stop each recording.
+    bot, session = await recording_in(tmp_path, [])
+    del session.voice_client.channel
+
+    assert bot.people_in(session) is None
+    assert await bot.deserted() == []
+
+
+async def test_an_empty_stop_says_why_in_the_channel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bot_module, "load_backend", lambda *_args: MockBackend())
+    bot, session = await recording_in(tmp_path, [], empty_timeout=300.0)
+    feed(session)
+    await bot.deserted()
+    session.empty_since = time.perf_counter() - 301
+
+    await bot.enforce_empty()
+
+    message = session.text_channel.sent[-1][0]
+    assert "nobody was in general for 5m 0s" in message
+    assert "EMPTY_TIMEOUT" in message

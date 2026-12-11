@@ -279,6 +279,8 @@ class RecordingSession:
     #: nothing is being attempted, so the two ceilings measure different things
     #: and the message can say which one ended the recording.
     outage_since: float | None = None
+    #: When the channel was first seen with nobody in it but bots, or None.
+    empty_since: float | None = None
 
     def elapsed(self) -> float:
         """Seconds since recording began."""
@@ -527,7 +529,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         # with no ceiling and no disconnect detection, and the only sign would
         # be one traceback long since scrolled past. A check that fails is
         # worth a line in the log and another attempt in fifteen seconds.
-        for check in (self.enforce_connection, self.enforce_buffer_limit):
+        for check in (self.enforce_connection, self.enforce_buffer_limit, self.enforce_empty):
             try:
                 await check()
             except Exception:
@@ -760,6 +762,70 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                     "Everything captured before the connection dropped was transcribed. "
                     f"Raise {setting} to wait longer for a recovery."
                 ),
+            )
+
+    def people_in(self, session: RecordingSession) -> int | None:
+        """How many people are in the recorded channel, or None if unknown.
+
+        Bots do not count, and this bot does not count. Read through guards,
+        because a py-cord that moves ``channel`` must not look like an empty
+        channel and stop each recording.
+        """
+        channel = getattr(session.voice_client, "channel", None)
+        members = getattr(channel, "members", None)
+        if members is None:
+            return None
+        try:
+            return sum(
+                1
+                for member in members
+                if not self.is_self(member) and not getattr(member, "bot", False)
+            )
+        except Exception:
+            return None
+
+    async def deserted(self) -> list[RecordingSession]:
+        """Sessions whose channel has been empty for ``EMPTY_TIMEOUT``.
+
+        Issue #16. A person can leave and come back, so one empty check does
+        not stop a recording. Taken from the register as they are found, as in
+        ``stranded``, so two checks cannot stop the same recording.
+        """
+        timeout = self.config.empty_timeout
+        if timeout <= 0:
+            return []
+        now = time.perf_counter()
+        empty = []
+        for session in list(self.sessions.values()):
+            people = self.people_in(session)
+            if people is None or people > 0:
+                session.empty_since = None
+                continue
+            if session.empty_since is None:
+                session.empty_since = now
+                log.info(
+                    "Nobody is in %s. The recording stops in %.0fs if nobody comes back.",
+                    session.channel_name,
+                    timeout,
+                )
+            elif now - session.empty_since >= timeout:
+                empty.append(session)
+        for session in empty:
+            self.sessions.pop(session.guild_id, None)
+        return empty
+
+    async def enforce_empty(self) -> None:
+        """Stop each recording in a channel that stayed empty, and say why."""
+        timeout = self.config.empty_timeout
+        for session in await self.deserted():
+            log.info("%s stayed empty, stopping the recording.", session.channel_name)
+            await self.finish_and_report(
+                session,
+                stopped=(
+                    f"Recording stopped after {format_duration(session.elapsed())}: "
+                    f"nobody was in {session.channel_name} for {format_duration(timeout)}"
+                ),
+                closing="Set EMPTY_TIMEOUT to 0 to keep recording an empty channel.",
             )
 
     async def end_recording(self, guild_id: int) -> tuple[str, Any, RecordingResult | None] | None:
@@ -1455,6 +1521,7 @@ def describe_environment(config: Config) -> str:
         f"disk limit       {_limit(config.max_disk_mb, 'MB')}",
         f"disconnect grace {_limit(config.disconnect_grace, 's')}",
         f"max outage       {_limit(config.max_outage, 's')}",
+        f"empty timeout    {_limit(config.empty_timeout, 's')}",
         f"output directory {output_state(config.output_dir)}",
         f"keep audio       {config.keep_audio}",
         f"opus loaded      {ensure_opus()}",
