@@ -31,6 +31,7 @@ from .audio import (
 from .config import Config, ConfigError, certificate_bundle, load_config
 from .consent import OPT_OUT_FILE, OptOuts
 from .integrity import check_recording
+from .logs import configure_logging
 from .sink import OPUS_PATH_VARIABLE, TimestampedSink, bundle_directory, ensure_opus
 from .spill import (
     SPILL_SUFFIX,
@@ -586,7 +587,10 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             try:
                 await check()
             except Exception:
-                log.exception("A recording check failed, and will run again shortly")
+                log.exception(
+                    "A recording check failed, and will run again shortly",
+                    extra={"event": "check_failed", "check": check.__name__},
+                )
 
     def watch_for_shutdown(self) -> bool:
         """Ask to be told about a termination signal, rather than stopped by it.
@@ -619,7 +623,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             log.warning("Already shutting down. %s ignored.", received.name)
             return
         self._shutting_down = True
-        log.info("%s received. Finishing any recording before exit.", received.name)
+        log.info(
+            "%s received. Finishing any recording before exit.",
+            received.name,
+            extra={"event": "stop_signal", "signal": received.name},
+        )
         self.loop.create_task(self.close())
 
     async def on_ready(self) -> None:
@@ -975,7 +983,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             session = self.sessions.pop(guild_id, None)
             if session is None:
                 continue
-            log.warning("Finishing the recording in %s before exit.", session.channel_name)
+            log.warning(
+                "Finishing the recording in %s before exit.",
+                session.channel_name,
+                extra={"event": "recording_finished_on_exit", "channel": session.channel_name},
+            )
             await self.finish_and_report(session, stopped=stopped, closing=closing)
 
     async def close(self) -> None:
@@ -1118,6 +1130,15 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 f"so the recording did not start."
             )
         self.keep_recording(session)
+        log.info(
+            "Recording %s.",
+            session.channel_name,
+            extra={
+                "event": "recording_started",
+                "guild": session.guild_id,
+                "channel": session.channel_name,
+            },
+        )
         await self.show_recording(session)
         return session
 
@@ -1331,9 +1352,17 @@ async def finish_recording(
         result.transcript_path,
         len(result.lines),
         result.segment_count,
+        extra={
+            "event": "transcript_written",
+            "path": result.transcript_path,
+            "lines": len(result.lines),
+            "segments": result.segment_count,
+            "speakers": result.speakers,
+            "duration": round(result.duration, 3),
+        },
     )
     for path in [*result.extra_paths, *result.audio_paths]:
-        log.info("Wrote %s.", path)
+        log.info("Wrote %s.", path, extra={"event": "file_written", "path": path})
 
     message = describe_result(result, stopped=stopped)
     # Taken rather than read. The counter belongs to a method shared by every
@@ -1349,6 +1378,7 @@ async def finish_recording(
         log.info(
             "Recovered %d packets a jitter buffer flush would have discarded.",
             recovered,
+            extra={"event": "packets_recovered", "packets": recovered},
         )
     if skipped:
         # A gap in a transcript should have a stated cause rather than looking
@@ -1939,12 +1969,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         choices=["DEBUG", "INFO", "WARNING", "ERROR"],
         help="logging verbosity (default: INFO)",
     )
+    parser.add_argument(
+        "--log-format",
+        default="text",
+        choices=["text", "json"],
+        help="text for a person, json for a program that reads the log (default: text)",
+    )
     args = parser.parse_args(argv)
 
-    logging.basicConfig(
-        level=args.log_level,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-    )
+    configure_logging(args.log_level, args.log_format)
 
     # Only the bot and --check need a token. The other modes do not connect.
     offline = bool(args.interface or args.transcribe or args.recover)
