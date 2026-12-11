@@ -58,6 +58,11 @@ jobs:
     name: executable ${{ matrix.target }}
     needs: verify
     runs-on: ${{ matrix.os }}
+    # Signing needs secrets that a person adds. docs/releasing.md lists them.
+    # Without them, the executables are not signed, as before.
+    env:
+      HAS_APPLE_KEY: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 != '' }}
+      HAS_WINDOWS_KEY: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 != '' }}
     strategy:
       # One platform failing should not hide whether the others work. On a real
       # release every platform has to succeed anyway, and knowing which ones
@@ -109,6 +114,58 @@ jobs:
 
       - name: Freeze
         run: uv run pyinstaller packaging/stenos.spec --noconfirm
+
+      - name: Sign and notarize on macOS
+        if: runner.os == 'macOS' && env.HAS_APPLE_KEY == 'true'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain"
+          # The list of keychains splits into words on purpose: one for each.
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          codesign --force --timestamp --options runtime \
+            --entitlements packaging/macos/entitlements.plist \
+            --sign "$IDENTITY" dist/stenos
+          codesign --verify --strict --verbose=2 dist/stenos
+
+          # A bare executable cannot hold a stapled ticket. Gatekeeper asks
+          # Apple for the ticket online when a person first runs it.
+          ditto -c -k --keepParent dist/stenos "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --apple-id "$APPLE_ID" --team-id "$TEAM_ID" --password "$APP_PASSWORD" --wait
+
+      - name: Sign on Windows
+        if: runner.os == 'Windows' && env.HAS_WINDOWS_KEY == 'true'
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE_PFX_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $pfx = Join-Path $env:RUNNER_TEMP "certificate.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERTIFICATE))
+          $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          & $signtool.FullName sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 `
+            /f $pfx /p $env:CERTIFICATE_PASSWORD dist\stenos.exe
+          & $signtool.FullName verify /pa dist\stenos.exe
+          Remove-Item $pfx
 
       - name: Package
         shell: bash

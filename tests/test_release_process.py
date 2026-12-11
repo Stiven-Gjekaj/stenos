@@ -150,3 +150,23 @@ def test_the_image_writes_where_the_volume_is() -> None:
     assert 'VOLUME ["/data"]' in dockerfile
     assert "OUTPUT_DIR=/data/transcripts" in dockerfile
     assert "libopus0" in dockerfile
+
+
+def test_signing_runs_only_when_its_secrets_exist() -> None:
+    # A fork or a repository with no certificate must still release.
+    mac = release_step("Sign and notarize on macOS")
+    windows = release_step("Sign on Windows")
+
+    assert "env.HAS_APPLE_KEY == 'true'" in mac["if"]
+    assert "env.HAS_WINDOWS_KEY == 'true'" in windows["if"]
+    assert "--options runtime" in mac["run"]
+    assert "notarytool submit" in mac["run"]
+    assert (ROOT / "packaging" / "macos" / "entitlements.plist").is_file()
+
+
+def test_signing_comes_before_the_executable_is_packaged() -> None:
+    steps = workflow("release.yml")["jobs"]["executables"]["steps"]
+    names = [step.get("name", "") for step in steps]
+
+    assert names.index("Sign and notarize on macOS") < names.index("Package")
+    assert names.index("Sign on Windows") < names.index("Package")
