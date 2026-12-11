@@ -13,6 +13,7 @@ from stenos.config import (
     Config,
     ConfigError,
     load_config,
+    update_env_file,
 )
 
 MINIMAL_ENV = {"DISCORD_TOKEN": "token-value"}
@@ -217,11 +218,23 @@ def test_the_disconnect_grace_is_refused_the_same_way() -> None:
         load_config(MINIMAL_ENV | {"DISCONNECT_GRACE": "nan"})
 
 
+def forget(monkeypatch: pytest.MonkeyPatch, *keys: str) -> None:
+    """Remove settings from the environment, and put them back after the test.
+
+    load_dotenv writes into os.environ. A plain delenv of a key that is not
+    set records nothing to undo, so a value that load_dotenv wrote stayed for
+    the tests after this one.
+    """
+    for key in keys:
+        monkeypatch.setenv(key, "")
+        monkeypatch.delenv(key)
+
+
 def test_the_env_file_comes_from_the_working_directory(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    forget(monkeypatch, "DISCORD_TOKEN")
     (tmp_path / ".env").write_text("DISCORD_TOKEN=from-the-working-directory\n", encoding="utf-8")
 
     assert load_config().discord_token == "from-the-working-directory"
@@ -237,3 +250,55 @@ def test_no_env_file_in_the_working_directory_means_no_token(
 
     with pytest.raises(ConfigError):
         load_config()
+
+
+# update_env_file writes the settings that the window saves.
+
+
+def test_a_set_value_is_replaced_and_the_comments_stay(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("# The model.\nWHISPER_MODEL=small\nLANGUAGE=auto\n", encoding="utf-8")
+
+    update_env_file(env, {"WHISPER_MODEL": "medium"})
+
+    assert env.read_text(encoding="utf-8") == "# The model.\nWHISPER_MODEL=medium\nLANGUAGE=auto\n"
+
+
+def test_a_line_with_spaces_or_export_is_still_the_setting(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("WHISPER_MODEL = small\nexport LANGUAGE=en\n", encoding="utf-8")
+
+    update_env_file(env, {"WHISPER_MODEL": "base", "LANGUAGE": "sq"})
+
+    assert env.read_text(encoding="utf-8") == "WHISPER_MODEL=base\nLANGUAGE=sq\n"
+
+
+def test_a_commented_setting_becomes_the_setting(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("# Path to libopus.\n# OPUS_LIBRARY_PATH=\n", encoding="utf-8")
+
+    update_env_file(env, {"OPUS_LIBRARY_PATH": "/opt/opus.dylib"})
+
+    assert (
+        env.read_text(encoding="utf-8") == "# Path to libopus.\nOPUS_LIBRARY_PATH=/opt/opus.dylib\n"
+    )
+
+
+def test_a_new_setting_goes_at_the_end_of_a_new_file(tmp_path: Path) -> None:
+    env = tmp_path / "config" / ".env"
+
+    update_env_file(env, {"KEEP_AUDIO": "true"})
+
+    assert env.read_text(encoding="utf-8") == "KEEP_AUDIO=true\n"
+
+
+def test_a_value_with_spaces_and_quotes_reads_back_the_same(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = tmp_path / ".env"
+    folder = 'C:\\Users\\Alpha\\My "calls"'
+    update_env_file(env, {"DISCORD_TOKEN": "abc", "OUTPUT_DIR": folder})
+    monkeypatch.chdir(tmp_path)
+    forget(monkeypatch, "DISCORD_TOKEN", "OUTPUT_DIR")
+
+    assert load_config().output_dir == Path(folder)

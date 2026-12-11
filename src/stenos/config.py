@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import platform
+import re
 import sys
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ __all__ = [
     "certificate_bundle",
     "load_config",
     "resolve_backend",
+    "update_env_file",
 ]
 
 BACKEND_MLX = "mlx"
@@ -345,3 +347,38 @@ def load_config(env: Mapping[str, str] | None = None, *, use_dotenv: bool = True
         keep_audio=_read_bool(env, "KEEP_AUDIO", False),
         output_dir=_read_output_dir(env),
     )
+
+
+def _env_value(value: str) -> str:
+    """Write a value so that python-dotenv reads back the same text."""
+    if value == "" or re.fullmatch(r"[A-Za-z0-9_./:~+@,-]+", value):
+        return value
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def update_env_file(path: Path, changes: Mapping[str, str]) -> None:
+    """Set each setting in a .env file, and keep all other lines as they are.
+
+    A line that sets the key gets the new value. If no line sets the key, a
+    commented line such as ``# KEY=`` becomes the setting. If there is no such
+    line, the setting goes at the end. The comments of the file stay, because
+    they explain the settings to the person who reads the file.
+
+    A line can have spaces around the equals sign, and can start with
+    ``export``. Both are lines that set the key.
+    """
+    lines = path.read_text(encoding="utf-8").splitlines() if path.is_file() else []
+    for key, value in changes.items():
+        written = f"{key}={_env_value(value)}"
+        active = re.compile(rf"^\s*(?:export\s+)?{re.escape(key)}\s*=")
+        commented = re.compile(rf"^\s*#\s*(?:export\s+)?{re.escape(key)}\s*=")
+        index = next((i for i, line in enumerate(lines) if active.match(line)), None)
+        if index is None:
+            index = next((i for i, line in enumerate(lines) if commented.match(line)), None)
+        if index is None:
+            lines.append(written)
+        else:
+            lines[index] = written
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
