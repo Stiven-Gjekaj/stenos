@@ -24,12 +24,15 @@ from .bot import RecordingSession, StenosBot, format_duration
 from .spill import SPILL_SUFFIX, partial_recordings, read_spill
 
 __all__ = [
+    "ChannelChoice",
     "Library",
     "LiveRecording",
     "PastTranscript",
     "Unfinished",
+    "find_channel",
     "library",
     "live_recordings",
+    "voice_channels",
 ]
 
 
@@ -229,3 +232,60 @@ def _unfinished(output_dir: Path) -> list[Unfinished]:
             )
         )
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class ChannelChoice:
+    """A voice channel that the window offers to record."""
+
+    guild_id: int
+    guild: str
+    channel_id: int
+    channel: str
+    members: int
+    recording: bool
+
+    @property
+    def label(self) -> str:
+        """One line for a list: the server, the channel, and the people in it."""
+        people = "1 person" if self.members == 1 else f"{self.members} people"
+        state = ", recording" if self.recording else ""
+        return f"{self.guild} / {self.channel} ({people}{state})"
+
+
+def voice_channels(bot: Any) -> list[ChannelChoice]:
+    """Each voice channel that the bot can see, sorted by server and position.
+
+    A channel with people in it comes first in each server, because that is
+    the channel that a person wants to record.
+    """
+    choices: list[ChannelChoice] = []
+    for guild in sorted(getattr(bot, "guilds", []) or [], key=lambda item: str(item.name)):
+        channels = list(getattr(guild, "voice_channels", []) or [])
+        channels.sort(
+            key=lambda item: (not getattr(item, "members", []), getattr(item, "position", 0))
+        )
+        recording = int(guild.id) in getattr(bot, "sessions", {})
+        choices.extend(
+            ChannelChoice(
+                guild_id=int(guild.id),
+                guild=str(guild.name),
+                channel_id=int(channel.id),
+                channel=str(channel.name),
+                members=len(getattr(channel, "members", []) or []),
+                recording=recording,
+            )
+            for channel in channels
+        )
+    return choices
+
+
+def find_channel(bot: Any, choice: ChannelChoice) -> Any:
+    """The voice channel object for a choice, or None if it is gone."""
+    for guild in getattr(bot, "guilds", []) or []:
+        if int(guild.id) != choice.guild_id:
+            continue
+        for channel in getattr(guild, "voice_channels", []) or []:
+            if int(channel.id) == choice.channel_id:
+                return channel
+    return None

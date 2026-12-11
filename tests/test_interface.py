@@ -13,11 +13,13 @@ import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from stenos import bot as bot_module
+from stenos import interface
 from stenos.config import Config
 from stenos.interface import Library, library, live_recordings
 from stenos.spill import SpillWriter
@@ -265,3 +267,61 @@ def test_the_rows_a_window_draws_come_from_the_library(tmp_path: Path) -> None:
     rows = window._library_rows(library(tmp_path))
 
     assert rows == [("general, 2026-08-09 15:00", "1m 30s", "Alpha, Bravo")]
+
+
+# The channels that the window offers.
+
+
+def voice(channel_id: int, name: str, members: int = 0, position: int = 0) -> Any:
+    return SimpleNamespace(
+        id=channel_id, name=name, members=[object()] * members, position=position
+    )
+
+
+def server(guild_id: int, name: str, *channels: Any) -> Any:
+    return SimpleNamespace(id=guild_id, name=name, voice_channels=list(channels))
+
+
+def test_each_voice_channel_is_offered_with_its_server() -> None:
+    bot = SimpleNamespace(
+        guilds=[server(1, "Bravo", voice(10, "lobby")), server(2, "Alpha", voice(20, "call"))],
+        sessions={},
+    )
+
+    labels = [choice.label for choice in interface.voice_channels(bot)]
+
+    assert labels == ["Alpha / call (0 people)", "Bravo / lobby (0 people)"]
+
+
+def test_a_channel_with_people_comes_first_in_its_server() -> None:
+    bot = SimpleNamespace(
+        guilds=[
+            server(1, "Alpha", voice(10, "empty", position=0), voice(11, "busy", 2, position=5))
+        ],
+        sessions={},
+    )
+
+    choices = interface.voice_channels(bot)
+
+    assert [choice.channel for choice in choices] == ["busy", "empty"]
+    assert choices[0].label == "Alpha / busy (2 people)"
+
+
+def test_a_server_that_records_says_so() -> None:
+    bot = SimpleNamespace(guilds=[server(1, "Alpha", voice(10, "call", 1))], sessions={1: object()})
+
+    assert interface.voice_channels(bot)[0].label == "Alpha / call (1 person, recording)"
+
+
+def test_a_bot_with_no_servers_offers_nothing() -> None:
+    assert interface.voice_channels(SimpleNamespace(guilds=None, sessions={})) == []
+
+
+def test_a_choice_finds_its_channel_again() -> None:
+    channel = voice(10, "call")
+    bot = SimpleNamespace(guilds=[server(1, "Alpha", channel)], sessions={})
+    choice = interface.voice_channels(bot)[0]
+
+    assert interface.find_channel(bot, choice) is channel
+    bot.guilds = []
+    assert interface.find_channel(bot, choice) is None
