@@ -1,0 +1,7 @@
+# Code owners for Stenos.
+# GitHub asks the owners below to review each pull request that changes a
+# matching file.
+# See https://docs.github.com/articles/about-code-owners for the format.
+
+# The default owner for all files in the repository.
+* @Stiven-Gjekaj
