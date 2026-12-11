@@ -114,21 +114,20 @@ class RecordingSession:
     text_channel: Any
     voice_client: Any
     sink: TimestampedSink
-    #: Read for the upload limit when attaching a transcript. Held on the
-    #: session rather than taken from the command, so a recording that stops
-    #: itself reads the same thing a stopped one does.
+    #: Gives the upload limit for the transcript. The session keeps it, so a
+    #: recording that stops itself has the same limit as one that a person stops.
     guild: Any = None
     names: dict[int, str] = field(default_factory=dict)
     started_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_monotonic: float = field(default_factory=time.perf_counter)
-    #: When the voice connection was first seen down, or None while it is up.
-    #: A reconnect reads as disconnected until it succeeds, so what decides a
-    #: recording is how long this has been set rather than that it is.
+    #: When the bot first saw the voice connection down, or None while it is up.
+    #: A reconnect shows as disconnected until it succeeds. Thus the time since
+    #: this value decides, not the value alone.
     disconnected_since: float | None = None
-    #: When the connection first went down, whether or not py-cord is still
-    #: recovering. Kept apart from the field above, which only runs while
-    #: nothing is being attempted, so the two ceilings measure different things
-    #: and the message can say which one ended the recording.
+    #: When the connection first went down, also while py-cord tries to
+    #: reconnect. The field above counts only while no reconnect is in progress.
+    #: Two fields let the two limits measure different times, and let the
+    #: message tell which limit ended the recording.
     outage_since: float | None = None
     #: When the channel was first seen with nobody in it but bots, or None.
     empty_since: float | None = None
@@ -143,10 +142,10 @@ class RecordingSession:
         return time.perf_counter() - self.started_monotonic
 
     def remember(self, member: Any) -> None:
-        """Cache a participant's display name.
+        """Keep the display name of a participant.
 
-        Names are resolved while recording because a participant may leave
-        before the call ends, after which the guild no longer resolves them.
+        The bot keeps names during the recording. A participant can leave before
+        the call ends, and then the guild cannot give the name.
         """
         self.names[int(member.id)] = str(getattr(member, "display_name", member))
 
@@ -210,15 +209,13 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
 
     @tasks.loop(seconds=BUFFER_CHECK_SECONDS)
     async def _watch_recordings(self) -> None:
-        # Connection first. A recording nothing is arriving on has no reason to
-        # be measured against a ceiling it can no longer approach.
+        # The connection check is first. A recording that receives nothing
+        # cannot reach the buffer limit.
         #
-        # Each is guarded separately, and neither is allowed to escape. A
-        # discord.ext task re-raises after reporting, which ends the loop for
-        # the lifetime of the process: every later recording would then run
-        # with no ceiling and no disconnect detection, and the only sign would
-        # be one traceback long since scrolled past. A check that fails is
-        # worth a line in the log and another attempt in fifteen seconds.
+        # Each check has its own guard, and no exception goes out. A
+        # discord.ext task that raises stops its loop until the process ends.
+        # Each later recording then has no limit and no disconnect check. A
+        # check that fails writes one line to the log and runs again later.
         for check in (self.enforce_connection, self.enforce_buffer_limit, self.enforce_empty):
             try:
                 await check()
@@ -229,16 +226,16 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 )
 
     def watch_for_shutdown(self) -> bool:
-        """Ask to be told about a termination signal, rather than stopped by it.
+        """Catch a stop signal, so the bot can finish each recording first.
 
-        py-cord binds both signals to the event loop's stop, which returns from
-        run and cancels every task, so the close that would finish a recording
-        is cancelled part way through. Bound here instead, after py-cord has
-        bound them, because a later binding replaces an earlier one.
+        py-cord connects both signals to the stop of the event loop. That stop
+        cancels each task, also the close that finishes a recording. This
+        function connects the signals after py-cord does, and the later
+        connection replaces the earlier one.
 
-        Windows has no signal handlers on an event loop and says so. Ctrl+C
-        there raises into the loop and reaches close by its own route, and
-        there is no SIGTERM to catch.
+        Windows has no signal handlers on an event loop. There, Ctrl+C raises
+        into the loop and gets to close in a different way. Windows has no
+        SIGTERM.
         """
         loop = asyncio.get_running_loop()
         try:
@@ -250,10 +247,10 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         return True
 
     def _begin_shutdown(self, received: signal.Signals) -> None:
-        """Close on the loop, once, however many signals arrive.
+        """Start the close on the loop one time, for all signals.
 
-        A second signal while a recording is still transcribing would otherwise
-        start a second close and transcribe it twice.
+        Without this, a second signal during a transcription starts a second
+        close, and the recording is transcribed two times.
         """
         if self._shutting_down:
             log.warning("Already shutting down. %s ignored.", received.name)
@@ -275,11 +272,9 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         self.watch_for_shutdown()
 
     async def over_budget(self) -> list[RecordingSession]:
-        """Sessions holding more audio than the configured ceiling allows.
+        """Return the sessions that hold more audio than the limit.
 
-        Removed from the register as they are found, so a session cannot be
-        stopped twice by two checks overlapping, and so the stop command sees a
-        recording that is already ending as one that is not there.
+        This function removes them from the register.
         """
         return self._deregister(
             [session for session in list(self.sessions.values()) if self._past_ceiling(session)]
@@ -296,11 +291,10 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         return sessions
 
     def ceiling(self, session: RecordingSession) -> tuple[float, str]:
-        """The limit that ends this recording, and the setting that named it.
+        """Return the limit for this recording, and the name of its setting.
 
-        A recording with somewhere to spill is bounded by the disk it is
-        spilling to. One without is bounded by memory, as every recording was
-        before there was anywhere else for the audio to go.
+        A recording that can spill to disk has the disk limit. A recording that
+        cannot spill has the memory limit.
         """
         if session.sink.spills:
             return self.config.max_disk_mb, "MAX_DISK_MB"
@@ -310,16 +304,16 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         limit, _setting = self.ceiling(session)
         if limit <= 0:
             return False
-        # Both halves, because a recording that spilled holds most of itself on
-        # disk and measuring only what is resident would never fire again.
+        # Count the memory and the disk. A recording that spilled has most of
+        # its audio on disk.
         return session.sink.total_bytes > int(limit * 1_000_000)
 
     def connection_lost(self, session: RecordingSession) -> bool:
-        """Whether a session's voice client reports itself no longer connected.
+        """Tell if the voice client of a session says that it is not connected.
 
-        Read through a guard rather than directly. A py-cord that renames or
-        removes ``is_connected`` would otherwise read as every recording having
-        dropped, and the next check would end all of them.
+        A guard reads the value. If a new py-cord renames or removes
+        ``is_connected``, each recording would show as dropped, and the next
+        check would end all of them.
         """
         probe = getattr(session.voice_client, "is_connected", None)
         if not callable(probe):
@@ -330,17 +324,16 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             return False
 
     def reconnecting(self, session: RecordingSession) -> bool:
-        """Whether py-cord is part way through restoring the voice connection.
+        """Tell if py-cord is reconnecting the voice connection now.
 
-        py-cord runs a voice connection through a handshake, from
-        ``disconnected`` to ``connected``, and ``is_connected`` is true only at
-        the end of it. A state that is neither endpoint is an attempt in
-        flight, which is worth waiting for rather than ending a call over.
+        py-cord moves a voice connection through a handshake, from
+        ``disconnected`` to ``connected``. ``is_connected`` is true only at the
+        end. A state between the two ends is a reconnect in progress. The bot
+        waits for it and does not end the call.
 
-        Guarded the way ``connection_lost`` is, and falsely for the same
-        reason turned around: a py-cord that renames this reads as not
-        recovering, so a recording ends on the grace as it always did, rather
-        than waiting on a recovery nothing can see the end of.
+        The guard is the same as in ``connection_lost``. If a new py-cord
+        renames the state, this returns False, and the grace ends the recording
+        as before.
         """
         state = getattr(getattr(session.voice_client, "_connection", None), "state", None)
         name = getattr(state, "name", None)
@@ -349,18 +342,16 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         return name not in {"disconnected", "connected"}
 
     async def stranded(self) -> list[RecordingSession]:
-        """Sessions whose voice connection has been gone longer than the grace.
+        """Return the sessions whose voice connection is down longer than the grace.
 
-        Losing the network takes the gateway with it, so the voice state update
-        that would have said so never arrives and the only account left is the
-        connection's own. py-cord reconnects and resumes on its own and reads
-        as disconnected for the whole of that attempt, which is why a recording
-        ends on how long the connection has been gone rather than on the first
-        check that finds it missing.
+        When the network goes down, the gateway goes down too. Thus no voice
+        state update comes, and only the connection itself shows the problem.
+        py-cord reconnects without help and shows as disconnected during each
+        attempt. Thus the time that the connection is down ends a recording,
+        not the first check that sees it down.
 
-        Removed from the register as they are found, for the same reason
-        ``over_budget`` removes them: two checks overlapping must not both end
-        the same recording.
+        This function removes the sessions from the register, as
+        ``over_budget`` does.
         """
         grace = self.config.disconnect_grace
         ceiling = self.config.max_outage
@@ -371,8 +362,8 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         lost = []
         for session in list(self.sessions.values()):
             if not self.connection_lost(session):
-                # Cleared rather than left. A connection that came back must
-                # not count the time it was away against the next outage.
+                # Clear both values. The time of this outage must not count
+                # toward the next outage.
                 away = session.outage_since
                 session.disconnected_since = None
                 session.outage_since = None
@@ -383,16 +374,16 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             if session.outage_since is None:
                 session.outage_since = now
             if ceiling > 0 and now - session.outage_since >= ceiling:
-                # Whatever py-cord is doing, it has had long enough. A host
-                # whose network never comes back would otherwise hold the
-                # recording open reporting a call that receives nothing.
+                # py-cord had enough time. Without this limit, a host whose
+                # network does not come back keeps a recording that receives
+                # nothing.
                 lost.append(session)
                 continue
 
             if self.reconnecting(session):
-                # An attempt is in flight, so the grace has nothing to measure
-                # yet. Cleared, so a recovery that fails and is retried gets
-                # the whole grace rather than the remainder of an earlier one.
+                # A reconnect is in progress, so the grace does not count yet.
+                # Clear it, so a reconnect that fails gets the full grace on
+                # the next try.
                 session.disconnected_since = None
                 continue
 
@@ -411,11 +402,10 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         return self._deregister(lost)
 
     def outage_limit(self, session: RecordingSession) -> tuple[float, str]:
-        """The limit that ended this recording, and the setting that named it.
+        """Return the limit that ended this recording, and the name of its setting.
 
-        Read from the clocks rather than recorded when the decision was made,
-        because the caller runs in the same tick as ``stranded`` and the two
-        ceilings cannot both have just expired.
+        This function reads the clocks. The caller runs in the same tick as
+        ``stranded``, and the two limits cannot both expire in that tick.
         """
         ceiling = self.config.max_outage
         since = session.outage_since
@@ -424,12 +414,12 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         return self.config.disconnect_grace, "DISCONNECT_GRACE"
 
     async def report_recovery(self, session: RecordingSession, away: float) -> None:
-        """Say that a recording carried on through an outage.
+        """Tell the channel that a recording continued through an outage.
 
-        The transcript shows a stretch of nothing where the connection was
-        down, and a reader has no way to tell that from a room that went quiet.
-        Reported where the recording was started from, since nobody asked for
-        this and there is no interaction to answer.
+        The transcript has silence where the connection was down. A reader
+        cannot tell that silence from a quiet room without this message. The
+        message goes to the channel where the recording started, because no
+        interaction asked for it.
         """
         log.info(
             "Voice connection to %s came back after %.0fs. The recording continues.",
@@ -468,11 +458,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             )
 
     def people_in(self, session: RecordingSession) -> int | None:
-        """How many people are in the recorded channel, or None if unknown.
+        """Return how many people are in the recorded channel, or None.
 
-        Bots do not count, and this bot does not count. Read through guards,
-        because a py-cord that moves ``channel`` must not look like an empty
-        channel and stop each recording.
+        Bots do not count, and this bot does not count. Guards read the values.
+        If a new py-cord moves ``channel``, the channel must not look empty and
+        stop each recording.
         """
         channel = getattr(session.voice_client, "channel", None)
         members = getattr(channel, "members", None)
@@ -488,11 +478,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             return None
 
     async def deserted(self) -> list[RecordingSession]:
-        """Sessions whose channel has been empty for ``EMPTY_TIMEOUT``.
+        """Return the sessions whose channel is empty for ``EMPTY_TIMEOUT``.
 
         Issue #16. A person can leave and come back, so one empty check does
-        not stop a recording. Taken from the register as they are found, as in
-        ``stranded``, so two checks cannot stop the same recording.
+        not stop a recording. This function removes the sessions from the
+        register, as ``stranded`` does.
         """
         timeout = self.config.empty_timeout
         if timeout <= 0:
@@ -530,21 +520,18 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             )
 
     async def end_recording(self, guild_id: int) -> tuple[str, Any, RecordingResult | None] | None:
-        """Stop the recording in a guild and produce what came of it.
+        """Stop the recording in a guild and return the result.
 
-        Returns None when there is nothing recording, so a caller can say so in
-        its own words rather than being handed a sentence written for Discord.
+        Returns None when nothing records, so the caller can write its own
+        message.
 
-        Deregistered before it is finished, not after. Transcription takes
-        minutes, and a second stop arriving during it would otherwise find the
-        session still registered and transcribe the same call twice.
+        The session leaves the register before the transcription starts.
+        Transcription takes minutes. Without this, a second stop during that
+        time finds the session and transcribes the call two times.
 
-        The rendering is inherited rather than chosen: ``finish_recording``
-        already produced a message and an attachment for every other way a
-        recording ends, and it knows nothing about interactions, which is why
-        there is so little here. The result travels beside them, so a caller
-        that wants the transcript path rather than a sentence written for
-        Discord has it without running the pipeline again.
+        The return value is the message, the attachment, and the result of
+        ``finish_recording``. A caller that needs the transcript path gets it
+        from the result.
         """
         session = self.sessions.pop(guild_id, None)
         if session is None:
@@ -554,11 +541,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
     async def stop_and_report(
         self, guild_id: int
     ) -> tuple[str, Any, RecordingResult | None] | None:
-        """Stop the recording in a guild and post the result in its text channel.
+        """Stop the recording in a guild and send the result to its text channel.
 
         The window uses this. It has no interaction to answer, so the result
-        goes to the channel where the recording started, as for a recording
-        that stops by itself. Returns None when nothing records in the guild.
+        goes to the channel where the recording started. Returns None when
+        nothing records in the guild.
         """
         session = self.sessions.get(guild_id)
         finished = await self.end_recording(guild_id)
@@ -575,12 +562,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         stopped: str,
         closing: str = "",
     ) -> None:
-        """Finish a recording nobody asked to stop, and post what came of it.
+        """Finish a recording that nobody stopped, and send the result.
 
-        There is no interaction to answer, so what the stop command would have
-        replied goes to the channel the recording was started from instead.
-        Sending is guarded: that channel may be gone by now, and failing to
-        announce a transcript must not discard one already written to disk.
+        No interaction asked for it, so the message goes to the channel where
+        the recording started. The send has a guard: that channel can be gone,
+        and a failed send must not lose a transcript that is on disk.
         """
         message, attachment, _result = await finish_recording(
             self, session, stopped=stopped, closing=closing
@@ -588,11 +574,11 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         await _reply(session.text_channel, message, attachment)
 
     async def enforce_buffer_limit(self) -> None:
-        """End any recording that has outgrown the ceiling, and say why.
+        """End each recording that is larger than the limit, and tell why.
 
-        A recording that runs until the host is out of memory takes the whole
-        call with it. Stopping it leaves everything captured so far written out
-        and a message naming the setting that decided it.
+        A recording that fills all the memory of the host stops the full call.
+        This function stops it first. The audio up to that point is written,
+        and the message names the setting.
         """
         for session in await self.over_budget():
             limit, setting = self.ceiling(session)
@@ -613,11 +599,10 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             )
 
     async def finish_all(self, *, stopped: str, closing: str = "") -> None:
-        """End every live recording, one at a time, reporting each.
+        """End each live recording, one at a time, and report each.
 
-        Sessions are taken from the register as they are handled, so a check
-        running alongside this finds nothing left to end rather than ending the
-        same recording twice.
+        This function removes each session from the register before it ends
+        it. Thus a check that runs at the same time cannot end it again.
         """
         for guild_id in list(self.sessions):
             session = self.sessions.pop(guild_id, None)
@@ -631,17 +616,15 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             await self.finish_and_report(session, stopped=stopped, closing=closing)
 
     async def close(self) -> None:
-        """Finish every live recording before disconnecting.
+        """Finish each live recording, then disconnect.
 
-        A recording exists only in memory until it is transcribed and written,
-        so a process that exits with one running loses the whole call. The
-        intended host is unattended and runs under a service manager that
-        restarts it, which makes this the ordinary path rather than a rare one.
+        A recording is in memory until it is transcribed. A process that stops
+        during a recording loses the full call. A service manager restarts the
+        host, so this path is usual.
 
-        Transcription can take minutes, and this is what keeps the process
-        alive for them. A service manager that kills rather than waits is the
-        one thing that can still lose a recording here, which is why the
-        operational notes ask for a stop timeout that allows for it.
+        Transcription can take minutes, and this function keeps the process
+        alive for that time. A service manager that kills the process can still
+        lose a recording. Thus the operation notes ask for a long stop timeout.
         """
         if self._watch_recordings.is_running():
             self._watch_recordings.cancel()
@@ -653,7 +636,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         await super().close()
 
     def is_self(self, member: Any) -> bool:
-        """Whether a voice state update is about this bot rather than a participant."""
+        """Tell if a member is this bot and not a participant."""
         user = self.user
         if user is None:
             return False
@@ -666,20 +649,18 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         text_channel: Any,
         guild: Any = None,
     ) -> RecordingSession:
-        """Join a voice channel and start recording it.
+        """Join a voice channel and start to record it.
 
-        Everything a recording needs to begin, with nothing about how it was
-        asked for. The slash command validates an interaction and renders the
-        answer; this does the work, so an interface that has no interaction to
-        validate can drive the same path rather than imitating a command.
+        The slash command and the window both use this function. It does the
+        work, and the caller does the checks and writes the answer.
 
-        The session is returned rather than registered. A recording is not
-        announced yet at this point, and announcing is what gates it: one that
-        cannot say it has started does not start. ``keep_recording`` registers
-        it once that has happened, and ``abandon_recording`` undoes this.
+        This function returns the session and does not register it. The
+        recording is not announced yet, and a recording that cannot be announced
+        does not start. ``keep_recording`` registers the session after the
+        announcement. ``abandon_recording`` undoes this function.
 
-        Raises ``RecordingError`` with a sentence for whoever asked, having
-        already disconnected, so a failure leaves nothing behind.
+        Raises ``RecordingError`` with a message for the person. The bot is
+        disconnected before the error, so a failure leaves nothing.
         """
         guild_id = int(getattr(guild, "id", 0) or 0)
         if guild_id and guild_id in self.sessions:
@@ -715,14 +696,13 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         )
         session.remember_all(getattr(channel, "members", []))
 
-        # py-cord 2.8 never tells a sink which client it belongs to. The line
-        # that did is commented out in its reader, and the opus decoder asserts
-        # on it while handling the first packet, so the router thread dies with
-        # the audio already decrypted and one step from being buffered.
+        # py-cord 2.8 does not tell a sink its client. The line that did is a
+        # comment in its reader. The opus decoder asserts on the client at the
+        # first packet, and the router thread stops.
         sink.init(voice_client)
 
-        # One malformed frame would otherwise stop the router thread and
-        # with it the recording, discarding everything that follows.
+        # Without this, one bad frame stops the router thread and the
+        # recording.
         tolerate_undecodable_frames()
 
         try:
@@ -818,16 +798,14 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         session.marked = False
 
     def keep_recording(self, session: RecordingSession) -> None:
-        """Register a recording that has been announced, so it can be stopped."""
+        """Register an announced recording, so a person can stop it."""
         self.sessions[session.guild_id] = session
 
     async def abandon_recording(self, session: RecordingSession) -> None:
-        """Undo a recording that began and must not continue.
+        """Undo a recording that started and must not continue.
 
-        Used where announcing it failed, which is the one case that starts a
-        recording and then must not have one: silent recording is never the
-        intent, so a recording nobody was told about is stopped rather than
-        kept.
+        The bot uses this when the announcement fails. A recording that nobody
+        knows about must not continue.
         """
         with contextlib.suppress(Exception):
             session.voice_client.stop_recording()
@@ -836,7 +814,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             await session.voice_client.disconnect()
 
     async def on_voice_state_update(self, member: Any, before: Any, after: Any) -> None:
-        """Track a recorded channel's membership, and notice the bot leaving it."""
+        """Keep the members of a recorded channel, and see when the bot leaves it."""
         session = self.sessions.get(getattr(member.guild, "id", 0))
         if session is None:
             return
@@ -849,21 +827,18 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             session.remember(member)
 
     async def left_the_channel(self, session: RecordingSession, after: Any) -> None:
-        """React to the bot's own voice state changing during a recording.
+        """Handle a change to the voice state of the bot during a recording.
 
-        Being moved to another channel ends the recording at once. It cannot be
-        carried on through: what was captured belongs to the channel the
-        transcript is named after, and a recording that quietly followed the
-        bot elsewhere would file one call's speech under another's. A reconnect
-        rejoins the channel it left, so a different one is always a real move.
+        A move to a different channel ends the recording immediately. The
+        transcript has the name of the first channel, and audio from a second
+        channel must not go into it. A reconnect joins the same channel again,
+        so a different channel is always a real move.
 
-        Leaving the channel entirely does not end it, though it looks like the
-        clearer signal of the two. py-cord's reconnect asks Discord to remove
-        the bot from the channel before rejoining, so this arrives during a
-        recovery exactly as it does during a kick, and nothing here can tell
-        them apart. It starts the disconnect clock instead and leaves the
-        decision to the grace period, which costs a kicked recording that grace
-        and saves a recovering one entirely.
+        When the bot leaves the channel fully, the recording does not end
+        immediately. A py-cord reconnect removes the bot from the channel first,
+        and that looks the same as a kick. Thus this starts the disconnect clock,
+        and the grace decides. A kicked recording waits for the grace, and a
+        reconnect keeps its recording.
         """
         channel_id = getattr(getattr(after, "channel", None), "id", None)
         if channel_id == session.channel_id:
@@ -878,9 +853,8 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
                 )
             return
 
-        # Deregistered here, since the handler above only looked the session up.
-        # Discord repeats voice state updates, so a session left registered
-        # would be transcribed once per arrival.
+        # Remove the session from the register here. Discord sends a voice
+        # state update more than one time, and each one would transcribe it.
         if self.sessions.pop(session.guild_id, None) is None:
             return
 
@@ -902,21 +876,17 @@ async def finish_recording(
     stopped: str = "Recording stopped",
     closing: str = "",
 ) -> tuple[str, Any, RecordingResult | None]:
-    """Stop, transcribe, and write out one recording, whoever asked for it.
+    """Stop, transcribe, and write one recording.
 
-    Shared by the stop command and the buffer ceiling, so a recording that ends
-    itself produces the same transcript and the same message as one that was
-    asked to stop, rather than a second implementation that drifts from this.
+    The stop command and each limit use this function. Thus each recording
+    gives the same transcript and the same message.
 
-    Returns what to say, what to attach if anything, and the result itself.
-    The result is None wherever there is not one: a recording that captured
-    nothing, a backend that would not load, a transcription that failed. Every
-    caller so far wanted only the first two, but a sentence written for Discord
-    is no use to anything else, and the paths and speakers are only here.
+    Returns the message, the attachment or None, and the result. The result
+    is None when there is no result: the recording has no audio, the backend
+    does not load, or the transcription fails.
 
-    Nothing here raises: a caller is usually answering a deferred command, and
-    an exception escaping would leave it answering forever, which is
-    indistinguishable from a transcription that is merely slow.
+    This function does not raise. The caller usually answers a deferred
+    command, and an exception would leave that answer pending.
     """
     try:
         session.voice_client.stop_recording()
@@ -925,18 +895,18 @@ async def finish_recording(
     session.sink.cleanup()
     await bot.hide_recording(session)
 
-    # Read before disconnecting. The connection state is gone afterwards, and
-    # it is the only account of why a recording captured nothing.
+    # Read this before the disconnect. The state goes away after it, and the
+    # state tells why a recording has no audio.
     dave = dave_state(session.voice_client)
     with contextlib.suppress(Exception):
         await session.voice_client.disconnect()
 
-    # A speaker who was in the channel before the bot joined, or whose name
-    # was not in the cache, would be "Unknown" in the transcript.
+    # Without this, a speaker that the cache does not know is "Unknown" in
+    # the transcript.
     await name_the_unnamed(bot, session)
 
-    # Checked before the backend is loaded, so a recording that captured
-    # nothing does not wait on a model that has nothing to do.
+    # Check this before the backend loads. A recording with no audio must
+    # not wait for a model.
     integrity = check_recording(session.sink, dave)
     if not integrity.ok:
         log.warning(
@@ -980,10 +950,8 @@ async def finish_recording(
         failed = f"{stopped}, but transcription failed: {error.__class__.__name__}: {error}"
         return failed, None, None
 
-    # Recorded before anything is sent. Both ways of announcing a recording can
-    # fail, an interaction that expired and a channel the bot can no longer
-    # post to, and the transcript exists either way: the log is then the only
-    # thing that can say where it went.
+    # Log this before the send. The send can fail, and then only the log tells
+    # where the transcript is.
     log.info(
         "Wrote %s (%d lines, %d segments).",
         result.transcript_path,
@@ -1002,14 +970,12 @@ async def finish_recording(
         log.info("Wrote %s.", path, extra={"event": "file_written", "path": path})
 
     message = describe_result(result, stopped=stopped)
-    # Taken rather than read. The counter belongs to a method shared by every
-    # recording, so leaving it standing makes the next recording report these
-    # frames as its own.
+    # Take the count and set it to zero. All recordings share the counter, so
+    # the next recording must not report these frames.
     skipped = take_skipped_frames()
 
-    # Logged rather than posted. Recovered packets are audio the repairs kept
-    # rather than anything the caller has to act on, and the count has never
-    # been surfaced anywhere despite being kept since the repair was written.
+    # Log the count and do not send it. A recovered packet is audio that the
+    # repair kept, and the person need not do anything.
     recovered = take_recovered_frames()
     if recovered:
         log.info(
@@ -1018,8 +984,7 @@ async def finish_recording(
             extra={"event": "packets_recovered", "packets": recovered},
         )
     if skipped:
-        # A gap in a transcript should have a stated cause rather than looking
-        # like a pause in the conversation.
+        # Tell the cause of a gap, so it does not look like a pause.
         message += (
             f" {skipped} packets would not decode and were skipped, "
             f"so short stretches of audio are missing."
@@ -1058,10 +1023,8 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
             await ctx.respond("A recording is already in progress.", ephemeral=True)
             return
 
-        # Deferred before connecting, not after. Joining a voice channel takes
-        # several seconds and an interaction token expires after three, so a
-        # reply written afterwards is refused as an unknown interaction and the
-        # caller is told the application did not respond.
+        # Defer before the connect. A join takes some seconds, and an
+        # interaction token expires after three seconds.
         await ctx.defer()
 
         try:
@@ -1085,20 +1048,17 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
         await ctx.defer()
         finished = await bot.end_recording(guild_id)
         if finished is None:
-            # Stopped by something else between the check above and here: the
-            # buffer ceiling, a lost connection, or a shutdown. That path posts
-            # its own message, so saying anything more would be a second one.
+            # A limit, a lost connection, or a shutdown stopped it after the
+            # check above. That path sends its own message.
             await _reply(ctx.followup, "The recording had already stopped.", None)
             return
         message, attachment, _result = finished
 
         if not await _reply(ctx.followup, message, attachment):
-            # A deferred interaction is good for fifteen minutes. An hour of
-            # conversation on a CPU backend transcribes for longer than that,
-            # which is the case this project is built for, and the token is
-            # dead by the time there is anything to say. The transcript is
-            # already written, so the only thing at stake is whether anyone is
-            # told: the channel the recording was started from is told instead.
+            # A deferred interaction expires after fifteen minutes. One hour
+            # of call on a CPU backend takes longer to transcribe. The
+            # transcript is on disk, so send the message to the channel where
+            # the recording started.
             log.warning("The stop interaction expired, so the result went to the channel.")
             await _reply(session.text_channel, message, attachment)
 
@@ -1109,19 +1069,15 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
             await ctx.respond("No recording is in progress.", ephemeral=True)
             return
 
-        # Packets arriving is the ground truth, so the encryption state is only
-        # raised when nothing has been captured yet. Reporting it while audio
-        # is plainly coming in would be noise, and would misread any py-cord
-        # that moves the attribute this is read from.
+        # Show the encryption state only when no packet came yet. When audio
+        # comes, the state is not necessary.
         note = ""
         if session.sink.packet_count == 0:
             dave = dave_state(session.voice_client)
             if not dave.receives_audio:
                 note = f" No audio has arrived yet: {dave.summary}."
 
-        # What it holds, against what it is allowed to hold. Nothing surfaced
-        # this before, so the first sign of approaching the ceiling was the
-        # recording stopping itself at it.
+        # Show the audio in memory and the limit.
         held = session.sink.buffered_bytes / 1_000_000
         limit = bot.config.max_buffer_mb
         ceiling = f"of {limit:g} MB" if limit > 0 else "with no limit set"
@@ -1168,23 +1124,21 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
 
 
 def _on_recording_finished(exception: BaseException | None = None) -> None:
-    """Surface any error raised by the receive loop.
+    """Log an error from the receive loop.
 
-    Deliberately not a coroutine. py-cord calls this straight from the router
-    thread rather than awaiting it, so a coroutine would be created, never run,
-    and the error it was meant to report would be lost behind a warning about
-    a coroutine that was never awaited.
+    This is not a coroutine. py-cord calls it from the router thread and
+    does not await it. A coroutine would never run, and the error would be
+    lost.
     """
     if exception is not None:
         log.error("Recording ended with an error: %s", exception)
 
 
 async def _reply(destination: Any, message: str, attachment: Any) -> bool:
-    """Send a result, reporting whether it arrived rather than raising.
+    """Send a result. Return True if it arrived, and do not raise.
 
-    The keyword is omitted rather than passed as None. Discord's helper reads
-    an attribute off whatever it is given, so an explicit None raises while
-    building the message and the caller is left waiting.
+    Do not send ``file=None``. The Discord helper reads an attribute of the
+    file, so None raises.
     """
     try:
         if attachment is None:
@@ -1206,25 +1160,22 @@ def build_bot(config: Config) -> StenosBot:
 
 
 def _repaired(applied: bool) -> str:
-    """How a repair that reports only whether it was needed reads in the report."""
+    """Return the text for a repair that reports only if it was necessary."""
     return "applied" if applied else "not needed"
 
 
 def _limit(value: float, unit: str) -> str:
-    """A ceiling that zero switches off, rendered so the report says which."""
+    """Return the text for a limit, or "none" when the limit is zero."""
     return f"{value:g}{unit}" if value > 0 else "none"
 
 
 def open_storage(config: Config, channel_name: str, started_at: datetime) -> SpillWriter | None:
-    """Somewhere for this recording's audio to go if it outgrows memory.
+    """Return the place where the audio of this recording spills to disk.
 
-    Handed to the sink at the start rather than made when the ceiling is
-    reached, so the manifest carries the channel and the moment the call began
-    rather than the moment memory ran out. Nothing is created until something
-    actually spills.
+    The sink gets it at the start. Thus the manifest has the channel and the
+    start of the call. Nothing goes on disk until audio spills.
 
-    A ceiling of zero means the caller wants the whole call resident, so there
-    is nowhere to spill and nothing to open.
+    A limit of zero keeps the full call in memory, so this returns None.
     """
     if config.max_buffer_mb <= 0:
         return None
@@ -1238,13 +1189,11 @@ def open_storage(config: Config, channel_name: str, started_at: datetime) -> Spi
 
 
 def output_state(directory: Path) -> str:
-    """Whether a transcript could actually be written to this directory.
+    """Tell if Stenos can write a transcript to this directory.
 
-    Tried rather than inspected, because the answer depends on the filesystem
-    and on who is running, and because a recording finds out at the end of a
-    call: the transcript is written once, after transcription, and a directory
-    that will not take it costs the whole recording. This is the one command
-    somebody runs before leaving a host unattended.
+    This function writes a test file, because the answer depends on the
+    file system and on the user. Stenos writes the transcript one time, at
+    the end of the call. A directory that refuses it loses the recording.
     """
     probe = directory / ".stenos-write-check"
     try:
@@ -1258,7 +1207,7 @@ def output_state(directory: Path) -> str:
 
 
 def interface_state() -> str:
-    """Whether this Python can open the window, and if not, why not."""
+    """Tell if this Python can open the window, and if not, why."""
     try:
         import tkinter  # noqa: F401  the import is the check
     except ImportError:
@@ -1267,11 +1216,10 @@ def interface_state() -> str:
 
 
 def describe_environment(config: Config) -> str:
-    """Report the resolved runtime configuration without connecting to Discord.
+    """Report the configuration and the state of each part, with no connection.
 
-    Reporting a repair applies it, which is the same thing asking about the
-    decryption has always done. The command exits immediately afterwards, so
-    nothing is left half prepared.
+    The report applies each repair that it reports. The command stops
+    immediately after the report.
     """
     resolved, available, detail = backend_status(config.whisper_backend)
     runtime = "frozen executable" if bundle_directory() is not None else "installation"
@@ -1306,13 +1254,11 @@ def describe_environment(config: Config) -> str:
 
 
 def recover_recording(found: SpilledRecording, config: Config) -> RecordingResult:
-    """Transcribe a recording its own process never finished.
+    """Transcribe a recording that its process did not finish.
 
-    The audio is read back into segments and put through the same pipeline a
-    live recording ends with, so a recovered transcript is the same file, named
-    the same way, as the one the call would have produced. Nothing about the
-    directory says which participant said what beyond the identifiers, which is
-    why the manifest carries the names.
+    This function reads the audio into segments and sends them through the
+    same pipeline as a live recording. Thus the transcript has the same
+    name and the same form. The manifest has the names of the speakers.
     """
     segments = []
     for item in found.segments:
@@ -1334,23 +1280,20 @@ def recover_recording(found: SpilledRecording, config: Config) -> RecordingResul
 
 
 def transcribe_files(paths: Sequence[Path], config: Config) -> RecordingResult:
-    """Transcribe audio files as though they were one recording.
+    """Transcribe audio files as one recording.
 
-    One file per participant, which is the shape ``KEEP_AUDIO`` writes: each is
-    laid out on the call's timeline with silence in the gaps, so splitting on
-    that silence recovers where each stretch of speech belongs and the files
-    merge into a single transcript the way the streams did.
+    Each file has the audio of one participant, in the form that
+    ``KEEP_AUDIO`` writes. Each file has silence in the gaps, so a split on
+    the silence puts each part of speech at its time. The files then merge
+    into one transcript.
 
-    A file whose name does not carry an identifier becomes an unnamed speaker
-    of its own, so audio recorded elsewhere still transcribes, with attribution
-    that says only which file a line came from.
+    A file whose name has no user ID becomes a speaker with the file name.
     """
     segments: list[Segment] = []
     names: dict[int, str] = {}
     for index, path in enumerate(paths):
         found = speaker_from_filename(path.stem)
-        # Negative, so an invented identifier can never collide with a Discord
-        # one, and stable within a run so two files stay two speakers.
+        # A negative ID is never a Discord ID.
         user_id, name = found if found is not None else (-(index + 1), path.stem)
         names[user_id] = name
         pcm, rate = read_speaker_wav(path)
@@ -1373,9 +1316,9 @@ def transcribe_files(paths: Sequence[Path], config: Config) -> RecordingResult:
     )
 
 
-#: Said when tkinter is not installed. Here rather than beside the widgets,
-#: because the module holding those imports tkinter and so cannot be imported
-#: to ask it, and here rather than in interface.py, which imports this module.
+#: The message when tkinter is not installed. It is not in window.py, because
+#: that module imports tkinter. It is not in interface.py, because that module
+#: imports this module.
 MISSING_TOOLKIT = (
     "The interface needs tkinter, which this Python was built without. It ships "
     "with Python on Windows and macOS. On Linux it is a separate package: "
@@ -1384,13 +1327,11 @@ MISSING_TOOLKIT = (
 
 
 def open_interface(config: Config) -> int:
-    """Open the window, or say why there is none to open.
+    """Open the window, or tell why it cannot open.
 
-    The import is here rather than at the top of the module because it reaches
-    tkinter, which ships with Python on Windows and macOS and is routinely a
-    separate package on Linux. Absent, that is a sentence naming the package to
-    install rather than a traceback, and nothing else in the program is
-    affected by it.
+    The import is here and not at the top, because it imports tkinter. On
+    Linux, tkinter is often a separate package. When it is missing, the log
+    names the package, and the other commands continue to operate.
     """
     try:
         from .window import run as open_window
@@ -1426,10 +1367,10 @@ def transcribe(paths: Sequence[Path], config: Config) -> int:
 
 
 def recover(config: Config) -> int:
-    """Transcribe every recording left behind by a process that did not finish.
+    """Transcribe each recording that a process did not finish.
 
-    Reports rather than raises, per directory, because one unreadable manifest
-    among several is not a reason to leave the rest where they are.
+    Each directory reports its own failure. One bad manifest does not stop
+    the other recordings.
     """
     left = partial_recordings(config.output_dir)
     if not left:
@@ -1477,31 +1418,25 @@ def prepare_voice() -> None:
             OPUS_PATH_VARIABLE,
         )
 
-    # Before connecting. py-cord 2.8.1 loses received audio twice over, once on
-    # a call that carries no encryption and once on every call that does, which
-    # would otherwise produce a recording of silence. Applied only when that is
-    # what the installed version actually does.
+    # Do this before the connect. py-cord 2.8.1 loses received audio, both
+    # with encryption and without it. The repair applies only when the
+    # installed version has the fault.
     apply_receive_repair()
 
-    # Before the tolerance below, which wraps the method this replaces. The
-    # other order would wrap the version being replaced, and the tolerance
-    # would go with it.
+    # Do this before the tolerance below. The tolerance wraps the method that
+    # this replaces.
     recover_decoded_audio()
 
-    # py-cord drops every buffered packet but one at the first sign of a
-    # sequence gap, which is most likely where a stream starts.
+    # At the first sequence gap, py-cord drops all buffered packets but one.
     recover_flushed_packets()
 
-    # With reception repaired, what py-cord says about reception is out of date,
-    # and the traceback its router prints at the end of a working recording
-    # describes nothing that went wrong.
+    # After the repair, the py-cord warnings about reception are not true.
     quieten_stale_receive_warning()
     quieten_rtcp_reports()
     tolerate_double_stop()
 
-    # Before connecting. Without a certificate list that exists on this
-    # machine, logging in fails at the TLS handshake with an error about a
-    # missing local issuer, which says nothing about the real cause.
+    # Do this before the connect. Without a certificate list on this machine,
+    # the TLS handshake fails with an error that does not tell the cause.
     certificate_bundle()
 
 
@@ -1581,9 +1516,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     waiting = partial_recordings(config.output_dir)
     if waiting:
-        # Nothing else would say so. A recording the last process did not
-        # finish sits there being no transcript, and the operator's only clue
-        # is a stop message that never arrived, hours ago.
+        # Nothing else tells the operator about these recordings.
         log.warning(
             "%d recording(s) in %s were never finished. Transcribe them with stenos --recover.",
             len(waiting),
