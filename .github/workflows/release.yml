@@ -342,9 +342,11 @@ jobs:
           else
             echo "No '## ${base}' section in CHANGELOG.md. Falling back to generated notes."
           fi
-          echo "tag=$tag" >> "$GITHUB_ENV"
-          echo "version=$version" >> "$GITHUB_ENV"
-          echo "notes=$notes" >> "$GITHUB_ENV"
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "notes=$notes"
+          } >> "$GITHUB_ENV"
 
       # winget and Homebrew read the checksums, so this comes after them. The
       # files go into the draft, and a person submits them to winget-pkgs and
