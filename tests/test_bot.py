@@ -23,7 +23,7 @@ from stenos.bot import (
     format_duration,
     main,
 )
-from stenos.config import Config
+from stenos.config import Config, load_config
 from stenos.sink import TimestampedSink
 from stenos.transcript import TranscriptLine
 
@@ -448,3 +448,22 @@ def test_combine_progress_runs_every_callback() -> None:
     combined(3, 10)
 
     assert calls == [("a", 3, 10), ("b", 3, 10)]
+
+
+def test_a_recovery_needs_no_token(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The README said that the offline modes need no token, and main loaded
+    # the settings with the token required before it looked at the mode.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("DISCORD_TOKEN", raising=False)
+    monkeypatch.setenv("OUTPUT_DIR", str(tmp_path))
+
+    assert main(["--recover"]) == 0
+    assert "Nothing to recover" in capsys.readouterr().out
+
+
+def test_the_settings_load_without_a_token_when_none_is_needed() -> None:
+    config = load_config({}, require_token=False)
+
+    assert config.discord_token == ""

@@ -308,7 +308,12 @@ def _read_language(env: Mapping[str, str]) -> str | None:
     return raw.lower()
 
 
-def load_config(env: Mapping[str, str] | None = None, *, use_dotenv: bool = True) -> Config:
+def load_config(
+    env: Mapping[str, str] | None = None,
+    *,
+    use_dotenv: bool = True,
+    require_token: bool = True,
+) -> Config:
     """Build a Config from a mapping, defaulting to the process environment.
 
     Passing an explicit mapping keeps tests independent of the ambient
@@ -325,7 +330,11 @@ def load_config(env: Mapping[str, str] | None = None, *, use_dotenv: bool = True
 
     token = _lookup(env, "DISCORD_TOKEN")
     if token is None:
-        raise ConfigError("DISCORD_TOKEN is required. Copy .env.example to .env and set it.")
+        # Only a connection to Discord needs the token. The transcription of
+        # files, a recovery, and the window work without it.
+        if require_token:
+            raise ConfigError("DISCORD_TOKEN is required. Copy .env.example to .env and set it.")
+        token = ""
 
     model = _lookup(env, "WHISPER_MODEL") or DEFAULT_MODEL
 

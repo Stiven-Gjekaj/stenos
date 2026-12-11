@@ -1678,8 +1678,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
 
+    # Only the bot and --check need a token. The other modes do not connect.
+    offline = bool(args.interface or args.transcribe or args.recover)
     try:
-        config = load_config()
+        config = load_config(require_token=not offline)
     except ConfigError as error:
         parser.exit(2, f"configuration error: {error}\n")
 
