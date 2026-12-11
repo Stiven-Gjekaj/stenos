@@ -445,3 +445,24 @@ def test_a_backend_whose_richer_path_fails_falls_back_to_its_text() -> None:
             raise RuntimeError("no info from this build")
 
     assert recognise(Awkward(texts=["still here"]), LOUD).text == "still here"
+
+
+@pytest.mark.parametrize(("model", "fp16"), [("medium", False), ("small", None)])
+def test_mlx_backend_decodes_an_fp32_model_in_fp32(
+    monkeypatch: pytest.MonkeyPatch, model: str, fp16: bool | None
+) -> None:
+    # mlx-whisper raised "audio_features has an incorrect dtype" for medium,
+    # whose weights are fp32, because it decodes in fp16 by default.
+    seen: dict[str, object] = {}
+
+    def fake_transcribe(audio: np.ndarray, **options: object) -> dict[str, object]:
+        seen.update(options)
+        return {"text": "text"}
+
+    module = ModuleType("mlx_whisper")
+    module.transcribe = fake_transcribe  # type: ignore[attr-defined]
+    install_fake_module(monkeypatch, "mlx_whisper", module)
+
+    MLXBackend(model).transcribe(np.zeros(16, dtype=np.float32), "en")
+
+    assert seen.get("fp16") is fp16

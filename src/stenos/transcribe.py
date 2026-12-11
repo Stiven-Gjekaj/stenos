@@ -271,6 +271,11 @@ class MLXBackend:
         options: dict[str, object] = {"path_or_hf_repo": self.repo}
         if language is not None:
             options["language"] = language
+        # mlx-whisper decodes in float16 by default, and refuses the float32
+        # features of an fp32 model. The medium models are fp32, so medium
+        # failed on the first segment.
+        if "fp32" in self.repo.lower():
+            options["fp16"] = False
         result = self._transcribe(audio, **options)
         return str(result.get("text", "")).strip()
 
