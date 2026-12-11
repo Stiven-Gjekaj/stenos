@@ -257,9 +257,12 @@ To add it later, invite the bot again.
 
 ## The transcript is not attached to the message
 
-Stenos attaches the transcript only when it is smaller than the upload limit
-of the server.
+Stenos attaches the transcript when it is smaller than the upload limit of
+the server.
 The limit is 10 MiB on a server with no boost.
+A larger transcript goes as a zip file.
+If the zip file is also too large, the message gives the path of the
+transcript on the host.
 
 Stenos always writes the file to `OUTPUT_DIR`.
 
