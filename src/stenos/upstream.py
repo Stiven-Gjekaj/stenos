@@ -75,7 +75,6 @@ __all__ = [
     "apply_receive_repair",
     "quieten_rtcp_reports",
     "quieten_stale_receive_warning",
-    "receive_repair_state",
     "recover_decoded_audio",
     "recover_flushed_packets",
     "recovered_frames",
@@ -355,11 +354,6 @@ def apply_receive_repair() -> PatchState:
     log.info("Repaired py-cord receive decryption, which %s.", found)
     _STATE = PatchState(True, f"py-cord {found}")
     return _STATE
-
-
-def receive_repair_state() -> PatchState:
-    """The decision made about the repair, applying it if that has not happened."""
-    return apply_receive_repair()
 
 
 _skipped = 0

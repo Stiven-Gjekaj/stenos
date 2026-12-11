@@ -240,7 +240,6 @@ def test_deciding_happens_once() -> None:
     first = upstream.apply_receive_repair()
 
     assert upstream.apply_receive_repair() is first
-    assert upstream.receive_repair_state() is first
 
 
 def test_a_correct_pycord_is_left_alone() -> None:
