@@ -65,6 +65,7 @@ import logging
 import re
 import struct
 import warnings
+from collections import deque
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -830,8 +831,6 @@ def recover_flushed_packets() -> bool:
         return True
 
     try:
-        from collections import deque
-
         from discord.opus import PacketDecoder
     except Exception as error:
         log.debug("Cannot check how flushed packets are handled: %s", error)
