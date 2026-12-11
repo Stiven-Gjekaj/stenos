@@ -17,6 +17,34 @@ command handlers in `bot.py` know that Discord exists.
 
 ---
 
+## Files
+
+| Stage | File | Purpose |
+| --- | --- | --- |
+| Receive | `sink.py` | Puts each packet on the media clock that it carries, and cuts segments at silence. Loads libopus. |
+| Transport | `voice.py` | Reads the encryption state of a voice connection. |
+| Transport | `upstream.py` | Repairs the faults in py-cord 2.8.1 that lose audio or stop a recording, when they are present. |
+| Convert | `audio.py` | Converts audio to 16 kHz mono, and discards segments that are too short to hold speech. |
+| Verify | `integrity.py` | Tells a recording that captured nothing from a call in which nobody spoke. |
+| Transcribe | `transcribe.py` | The backend protocol, the mlx and faster-whisper backends, and the segment loop. |
+| Output | `transcript.py` | Merges, sorts, and writes the transcript and its sidecar. |
+| Output | `spill.py` | Keeps a large recording on disk, and reads back a recording that a crash left. |
+| Interface | `interface.py` | Calculates what the window shows. It draws nothing. |
+| Interface | `window.py` | Draws the window. Only this file imports tkinter. |
+| Commands | `bot.py` | The slash commands, the session state, the offline pipeline, and the command line. |
+| Settings | `config.py` | Reads and checks the settings, and selects the backend for the platform. |
+
+```
+src/stenos/      the program
+tests/           unit tests
+tests/compat/    platform checks
+docs/            documentation
+packaging/       the file that freezes a standalone executable
+scripts/         installers that check the checksum
+```
+
+---
+
 ## 1. Receiving, `sink.py`
 
 Discord sends a separate stream per participant and decodes it to 48 kHz
