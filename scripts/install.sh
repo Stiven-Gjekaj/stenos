@@ -9,7 +9,7 @@
 #   ... | sh -s -- --pre
 #
 # Or, for one exact version:
-#   ... | sh -s -- v0.1.3.19
+#   ... | sh -s -- v1.0.0
 #
 # POSIX sh rather than bash, so it runs on a system where bash is not
 # installed. It refuses rather than guesses: an unknown platform, a missing
@@ -33,7 +33,7 @@ Install the stenos executable from a GitHub release.
 
   install.sh                the newest stable release
   install.sh --pre          the newest release including pre-releases
-  install.sh v0.1.3.19      one exact version
+  install.sh v1.0.0         one exact version
 
 Set STENOS_INSTALL_DIR to install somewhere other than \$HOME/.local/bin.
 USAGE

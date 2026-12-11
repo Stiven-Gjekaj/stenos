@@ -6,7 +6,7 @@
 # For the newest pre-release, which is what every alpha is published as, or for
 # one exact version:
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Pre
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Version v0.1.3.19
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Version v1.0.0
 #
 # It refuses rather than guesses: an unsupported architecture, a missing
 # checksum, or a checksum that does not match all stop the script. A wrong
