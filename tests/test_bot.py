@@ -164,10 +164,11 @@ def test_bot_registers_the_record_group(tmp_path: Path) -> None:
     assert "record" in groups
 
 
-def test_record_group_exposes_start_stop_and_status(tmp_path: Path) -> None:
+def test_record_group_exposes_each_command(tmp_path: Path) -> None:
     bot = build_bot(Config(discord_token="token", output_dir=tmp_path))
 
-    assert {sub.name for sub in record_group(bot).subcommands} == {"start", "stop", "status"}
+    names = {sub.name for sub in record_group(bot).subcommands}
+    assert names == {"start", "stop", "status", "optout", "optin"}
 
 
 def test_bot_starts_with_no_active_sessions(tmp_path: Path) -> None:

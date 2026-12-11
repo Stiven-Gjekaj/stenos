@@ -29,6 +29,7 @@ from .audio import (
     write_speaker_wav,
 )
 from .config import Config, ConfigError, certificate_bundle, load_config
+from .consent import OPT_OUT_FILE, OptOuts
 from .integrity import check_recording
 from .sink import OPUS_PATH_VARIABLE, TimestampedSink, bundle_directory, ensure_opus
 from .spill import (
@@ -524,6 +525,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
         super().__init__(intents=intents, **options)
         self.config = config
         self.sessions: dict[int, RecordingSession] = {}
+        self.opt_outs = OptOuts(config.output_dir / OPT_OUT_FILE)
         self._shutting_down = False
 
     @tasks.loop(seconds=BUFFER_CHECK_SECONDS)
@@ -1004,6 +1006,7 @@ class StenosBot(discord.Bot):  # type: ignore[misc]
             max_segment=self.config.max_segment,
             storage=open_storage(self.config, channel_name, started_at),
             spill_above=int(self.config.max_buffer_mb * 1_000_000),
+            excluded=self.opt_outs.__contains__,
         )
         session = RecordingSession(
             guild_id=guild_id,
@@ -1426,6 +1429,31 @@ def register_commands(bot: StenosBot, guild_ids: list[int] | None = None) -> Any
             ephemeral=True,
         )
 
+    @group.command(name="optout", description="Do not record me, on any server")
+    async def record_optout(ctx: discord.ApplicationContext) -> None:
+        user_id = int(ctx.author.id)
+        changed = bot.opt_outs.add(user_id)
+        live = any(user_id in session.names for session in bot.sessions.values())
+        message = (
+            "You opted out. Stenos keeps no audio of you and writes no line for you, "
+            "in this recording and in later recordings. Run /record optin to undo this."
+            if changed
+            else "You already opted out. Run /record optin to undo this."
+        )
+        if changed and live:
+            message += " The audio of you that this recording already has is removed."
+        await ctx.respond(message, ephemeral=True)
+
+    @group.command(name="optin", description="Record me again")
+    async def record_optin(ctx: discord.ApplicationContext) -> None:
+        changed = bot.opt_outs.remove(int(ctx.author.id))
+        await ctx.respond(
+            "You opted in. Stenos records you again from now on."
+            if changed
+            else "You did not opt out, so nothing changed.",
+            ephemeral=True,
+        )
+
     return group
 
 
@@ -1445,7 +1473,8 @@ def announcement(channel_name: str) -> str:
     """The message that tells a channel that a recording started."""
     return (
         f"Recording {channel_name}. Every participant is recorded separately "
-        f"and transcribed locally when the recording stops."
+        f"and transcribed locally when the recording stops. "
+        f"Run /record optout to not be recorded."
     )
 
 

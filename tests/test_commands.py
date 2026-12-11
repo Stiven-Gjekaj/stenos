@@ -2206,3 +2206,54 @@ def test_a_long_name_fits_the_limit_of_discord() -> None:
 
     assert len(nickname) == 32
     assert nickname.endswith(" [recording]")
+
+
+# /record optout and /record optin.
+
+
+async def test_an_opt_out_keeps_the_person_out_of_the_transcript(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(bot_module, "load_backend", lambda *_args: MockBackend())
+    bot = make_bot(tmp_path)
+    channel = FakeVoiceChannel(2, "general", [FakeMember(11, "Alpha"), FakeMember(12, "Bravo")])
+    session = await bot.start_announced(channel, text_channel=FakeTextChannel(), guild=FakeGuild(1))
+    session.sink.write(SPEECH, 12)
+    ctx = FakeContext(1, FakeMember(12, "Bravo"))
+
+    await command(bot, "optout")(ctx)
+    for _ in range(40):
+        session.sink.write(SPEECH, 11)
+        session.sink.write(SPEECH, 12)
+    finished = await bot.stop_and_report(1)
+
+    assert finished is not None and finished[2] is not None
+    assert {line.speaker for line in finished[2].lines} == {"Alpha"}
+    text, ephemeral = ctx.responses[0]
+    assert ephemeral is True
+    assert "You opted out" in text
+    assert "already has is removed" in text
+
+
+async def test_an_opt_out_lasts_for_the_next_bot(tmp_path: Path) -> None:
+    ctx = FakeContext(1, FakeMember(12, "Bravo"))
+    await command(make_bot(tmp_path), "optout")(ctx)
+
+    assert 12 in make_bot(tmp_path).opt_outs
+
+
+async def test_an_opt_in_records_the_person_again(tmp_path: Path) -> None:
+    bot = make_bot(tmp_path)
+    ctx = FakeContext(1, FakeMember(12, "Bravo"))
+    await command(bot, "optout")(ctx)
+
+    await command(bot, "optin")(ctx)
+    await command(bot, "optin")(ctx)
+
+    assert 12 not in bot.opt_outs
+    assert "You opted in" in ctx.responses[1][0]
+    assert "nothing changed" in ctx.responses[2][0]
+
+
+def test_the_announcement_tells_people_how_to_opt_out() -> None:
+    assert "/record optout" in bot_module.announcement("general")
