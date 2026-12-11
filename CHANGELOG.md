@@ -8,6 +8,36 @@ From 0.3.0, each version is a semantic version, `MAJOR.MINOR.PATCH`.
 The sections before 0.3.0 use the old four part version `X.N.V.M`.
 One section is for one series of those versions.
 
+## 0.6.0 (unreleased)
+
+### Added
+
+- **Signed executables.** The release workflow signs and notarizes the macOS
+  executable and signs the Windows executable, when the secrets exist.
+- **PyPI.** The `pypi` workflow publishes the wheel when a person publishes a
+  release, with trusted publishing.
+- **winget and Homebrew.** Each draft release has the winget manifests and the
+  Homebrew formula, ready to submit.
+- **The contract.** `docs/contract.md` lists the commands, the settings, the
+  file names, and the sidecar format that 1.0.0 promises. A test compares it
+  with the code.
+
+## 0.5.0 (unreleased)
+
+### Added
+
+- **JSON logs.** `--log-format json` writes one JSON object on each line. The
+  main events have an `event` field, such as `transcript_written`. Issue #15.
+- **A container image.** `Dockerfile` and `compose.yaml` run the bot on a
+  server. CI builds the image and checks it. `docs/docker.md` tells how.
+- **A benchmark.** `python -m stenos.benchmark` times each model on the same
+  audio. Issue #12.
+
+### Changed
+
+- `bot.py` is smaller. The offline pipeline, the progress reports, and the
+  messages are in their own modules. `stenos.bot` still gives the same names.
+
 ## 0.4.0 (unreleased)
 
 ### Added
