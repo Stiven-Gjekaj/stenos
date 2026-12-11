@@ -66,6 +66,9 @@ The plan to version 1.0.0 is in [PROGRESS.md](../PROGRESS.md).
   This includes the documentation, the comments, and the commit messages.
 - The old changelog sections stay as they are.
   They are a record.
+- `TERMS.md` and `CODE_OF_CONDUCT.md` stay as they are.
+  One is legal text, and a rewrite can change what it means.
+  The other is the Contributor Covenant.
 
 ## 2026-12-11: Consent comes first
 

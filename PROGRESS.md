@@ -8,97 +8,104 @@ A box with an `x` is done.
 A box without an `x` is not done.
 An item that needs a person, a secret, or a real Discord call says so.
 
-## Phase 0: The repository
+## Evidence
 
-The goal: the repository has the same structure as the other projects of the
-owner.
-No behaviour changes in this phase.
+On 2026-12-11, on macOS arm64 with Python 3.13:
+
+- `uv run pytest`: 743 passed. Coverage: 87 percent.
+- `uv run pytest -m compat tests/compat`: 86 passed.
+- `uv run ruff check .`, `uv run ruff format --check .`, and
+  `uv run mypy src`: no problems.
+- `actionlint`: no new problems. Three older shellcheck notes stay in
+  `release.yml`.
+- The window: a script opened it with a fake bot, connected, started a
+  recording, showed it in the table, stopped it, opened a transcript, and
+  saved the settings to `.env`. Nobody looked at the window on a screen.
+- Not tested here: a real Discord call, a real Whisper model, the container
+  image, the signing steps, the PyPI workflow, and the manifests on winget
+  and Homebrew. CI tests the container image and the executables.
+
+## Phase 0: The repository
 
 - [x] Add `AGENTS.md`.
 - [x] Add `.github/CODEOWNERS`.
 - [x] Add `docs/decisions.md`.
 - [x] Add this file.
-- [ ] Use semantic versions. A pushed tag starts a release.
-      Remove `.github/release-version` and the `tag` workflow.
-- [ ] Add `docs/releasing.md`.
-- [ ] Use conventional commit subjects with no version number.
-- [ ] Move the versioning, the project structure, and the release steps out of
+- [x] Use semantic versions. A pushed tag starts a release.
+      `.github/release-version` and the `tag` workflow are gone.
+- [x] Add `docs/releasing.md`.
+- [x] Use conventional commit subjects with no version number.
+- [x] Move the versioning, the project structure, and the release steps out of
       the README.
-- [ ] Give the README the layout of the other projects: a banner, badges, a
-      row of links, and the sections Overview, Features, Install, Build.
-- [ ] Add `docs/INSTALL.md` and a banner in `docs/assets/`.
-- [ ] Write the documentation in Simplified Technical English.
+- [x] Give the README the layout of the other projects.
+- [x] Add `docs/INSTALL.md` and a banner in `docs/assets/`.
+- [x] Write the documentation in Simplified Technical English.
+      `TERMS.md` and `CODE_OF_CONDUCT.md` stay as they are: one is legal text,
+      and the other is the Contributor Covenant.
 
-## Phase 1: Version 0.3.0, the interface
+## Phase 1: Version 0.3.0, the window
 
-The goal: a person on a laptop can do all of the work in a window.
-[docs/interface.md](docs/interface.md) is the design.
-
-- [ ] Run the bot on a second thread, and the window on the main thread.
-- [ ] Start and stop a recording from the window.
-- [ ] Show the live recording: channel, time, speakers, memory, connection.
-- [ ] Open a transcript from the library.
-- [ ] Transcribe audio files from the window.
-- [ ] Edit the settings in the window, with the same checks as `load_config`.
-- [ ] `finish_recording` gives the `RecordingResult` to the window.
-- [ ] Release 0.3.0 as a normal release, not a pre-release.
-      This needs a person: push the tag, then publish the draft.
+- [x] Run the bot on a second thread, and the window on the main thread.
+- [x] Start and stop a recording from the window.
+- [x] Show the live recording: channel, time, speakers, memory, connection.
+- [x] Open a transcript from the library.
+- [x] Transcribe audio files from the window.
+- [x] Edit the settings in the window, with the same checks as `load_config`.
+- [x] `finish_recording` gives the `RecordingResult` to the window.
+- [x] The executables have tkinter. Before, `--interface` opened nothing in a
+      downloaded executable.
 
 ## Phase 2: Version 0.4.0, many speakers
-
-The goal: the main claim of the project is true on a real call.
 
 - [ ] #4: Record a real call with two or more people who speak.
       This needs people on a real Discord call.
       [docs/live-test.md](docs/live-test.md) gives the steps.
-- [ ] #13: Name a person who was in the channel before the bot joined.
-- [ ] #16: Stop a recording when the channel stays empty for a set time.
-- [ ] #7: Send a transcript that is larger than the upload limit as a zip
-      file. If the zip is also too large, say where the file is.
-- [ ] Show in the nickname of the bot that it records.
-- [ ] Add `/record optout` and `/record optin`.
-- [ ] Write SRT, WebVTT, and Markdown as well as the text file.
+- [x] #13: Look up a speaker that the cache does not have.
+- [x] #16: Stop a recording when the channel stays empty (`EMPTY_TIMEOUT`).
+- [x] #7: Send a large transcript as a zip file, or give its path.
+- [x] Show in the nickname of the bot that it records.
+- [x] Add `/record optout` and `/record optin`.
+- [x] Write SRT, WebVTT, and Markdown (`OUTPUT_FORMATS`).
 
 ## Phase 3: Version 0.5.0, a host with nobody at it
 
-The goal: a server can run Stenos for months with no person at it.
-
-- [ ] #15: Write the log as JSON lines when the operator asks for it.
-- [ ] A container image and a Compose file.
-- [ ] #12: A script that measures each model on the same audio.
-      The table in the README needs a person to run the script on real
-      hardware.
-- [ ] Split `bot.py` into smaller modules.
-      Do not change what the code does in those commits.
+- [x] #15: Write the log as JSON lines with `--log-format json`.
+- [x] A container image and a Compose file. CI builds and checks the image.
+- [x] #12: `python -m stenos.benchmark` measures each model on the same
+      audio.
+- [ ] #12: Replace the estimates in `docs/performance.md` with measurements.
+      This needs a person to run the benchmark on real hardware.
+- [x] Split `bot.py`. The pipeline, the progress reports, and the messages
+      are in their own modules.
 
 ## Phase 4: Version 0.6.0, distribution
 
-The goal: a person installs Stenos with the tool that their system uses.
-
-- [ ] Sign and notarize the macOS executable when the secrets are present.
-      This needs an Apple developer account.
-- [ ] Sign the Windows executable when the secrets are present.
-      This needs a code signing certificate.
-- [ ] A winget manifest in `packaging/winget/`.
-      The pull request to `microsoft/winget-pkgs` needs a person.
-- [ ] A Homebrew formula in `packaging/homebrew/`.
-      The tap repository needs a person.
-- [ ] Publish the wheel to PyPI with trusted publishing.
-      This needs a person to set up the PyPI project.
-- [ ] #14 stays open for a first time contributor.
+- [x] Sign and notarize the macOS executable when the secrets exist.
+- [ ] Add the Apple secrets. This needs an Apple developer account.
+- [x] Sign the Windows executable when the secrets exist.
+- [ ] Add the Windows secrets. This needs a code signing certificate.
+- [x] Write the winget manifests and the Homebrew formula for each release.
+- [ ] Submit them to `microsoft/winget-pkgs` and to a tap. This needs a
+      person, after a stable release.
+- [x] A workflow that publishes to PyPI when a person publishes a release.
+- [ ] Set up the trusted publisher on PyPI and set `PUBLISH_PYPI`.
+      This needs a person.
+- [x] #14 stays open for a first time contributor.
 
 ## Phase 5: Version 1.0.0
 
 Each item has to be true. "Probably true" is not sufficient.
 
-- [ ] [docs/contract.md](docs/contract.md) lists the commands, the settings,
-      the file names, and the sidecar format. A test checks each one.
+- [x] [docs/contract.md](docs/contract.md) lists the commands, the settings,
+      the file names, and the sidecar format. `tests/test_contract.py` checks
+      each one.
 - [ ] Stenos records and transcribes a call of one hour or more with two or
       more speakers on macOS, on Windows, and on Linux.
 - [ ] No open issue has the label `blocker`.
 - [ ] The newest release is the stable release.
 - [ ] A person checks each workaround in `upstream.py` against the newest
-      py-cord.
+      py-cord. On 2026-12-11, the newest py-cord was 2.8.1, and Stenos still
+      needs each repair.
 
 ## After 1.0.0
 
