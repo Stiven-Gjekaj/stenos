@@ -32,7 +32,13 @@ command handlers in `bot.py` know that Discord exists.
 | Interface | `interface.py` | Calculates what the window shows. It draws nothing. |
 | Interface | `window.py` | Draws the window. Only this file imports tkinter. |
 | Interface | `runner.py` | Runs the bot on its own thread and event loop, beside the window. |
-| Commands | `bot.py` | The slash commands, the session state, the offline pipeline, and the command line. |
+| Commands | `bot.py` | The bot, the slash commands, the session state, and the command line. |
+| Commands | `pipeline.py` | The offline pipeline: convert, transcribe, merge, and write one recording. |
+| Commands | `progress.py` | The reports of transcription progress, to the log and to the channel. |
+| Commands | `messages.py` | The text that Stenos posts, and the file that it attaches. |
+| Consent | `consent.py` | The people who opted out, kept in a file. |
+| Operations | `logs.py` | The JSON log format. |
+| Operations | `benchmark.py` | Times each model on the same audio. |
 | Settings | `config.py` | Reads and checks the settings, and selects the backend for the platform. |
 
 ```
@@ -296,7 +302,7 @@ Alongside the transcript body, `write_sidecar` produces a JSON sidecar
 
 ## 7. Commands, `bot.py`
 
-`run_pipeline` is a plain function taking a sink, a name cache, and a config.
+`run_pipeline`, in `pipeline.py`, is a plain function taking a sink, a name cache, and a config.
 It is deliberately separate from the command handlers, which is what lets the
 whole path run offline in tests and on a worker thread at runtime.
 
