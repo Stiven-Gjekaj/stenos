@@ -179,3 +179,11 @@ def test_pypi_waits_for_a_person_to_publish_the_release() -> None:
 
     assert job["if"] == "vars.PUBLISH_PYPI == 'true'"
     assert job["permissions"]["id-token"] == "write"
+
+
+def test_the_draft_has_the_package_manifests() -> None:
+    steps = workflow("release.yml")["jobs"]["publish"]["steps"]
+    names = [step.get("name", "") for step in steps]
+
+    assert names.index("Write the checksums") < names.index("Write the package manifests")
+    assert names.index("Write the package manifests") < names.index("Create the draft release")

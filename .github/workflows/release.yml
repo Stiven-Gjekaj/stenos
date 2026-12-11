@@ -338,6 +338,16 @@ jobs:
           echo "version=$version" >> "$GITHUB_ENV"
           echo "notes=$notes" >> "$GITHUB_ENV"
 
+      # winget and Homebrew read the checksums, so this comes after them. The
+      # files go into the draft, and a person submits them to winget-pkgs and
+      # to the tap. docs/releasing.md gives the steps.
+      - name: Write the package manifests
+        run: |
+          set -euo pipefail
+          python3 scripts/package_manifests.py \
+            --tag "${tag:-v$version}" --sums assets/SHA256SUMS --out assets
+          ls -la assets
+
       # A draft, not a published release. Publishing is a person's decision:
       # the notes are worth reading before anyone can download them, and a draft
       # can be deleted without leaving a version that the world briefly saw.
