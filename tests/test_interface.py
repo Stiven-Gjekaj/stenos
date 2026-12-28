@@ -20,6 +20,7 @@ from typing import Any
 import pytest
 
 from stenos import bot as bot_module
+from stenos import config as config_module
 from stenos import interface
 from stenos.config import Config, ConfigError
 from stenos.interface import Library, library, live_recordings
@@ -243,9 +244,9 @@ def test_the_interface_reports_a_missing_toolkit_rather_than_crashing(
 def test_the_form_offers_each_setting_that_the_code_reads() -> None:
     # The commonest question about a recording is which setting decided
     # something. A form that leaves one out hides the answer.
-    source = (Path(__file__).resolve().parent.parent / "src" / "stenos" / "config.py").read_text(
-        encoding="utf-8"
-    )
+    # The path comes from the imported module, because the platforms workflow
+    # runs this file against the wheel, where there is no src directory.
+    source = Path(str(config_module.__file__)).read_text(encoding="utf-8")
     read = set(re.findall(r'_lookup\(env, "([A-Z_]+)"\)', source))
     read |= set(re.findall(r'_read_\w+\(\s*env,\s*"([A-Z_]+)"', source))
 
