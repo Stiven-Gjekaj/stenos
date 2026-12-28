@@ -34,6 +34,7 @@ HOSTILE_CHANNEL_NAMES = [
     "会議室",
     "control\x07character",
     "",
+    "\u4f1a" * 80,
 ]
 
 
