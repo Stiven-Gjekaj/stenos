@@ -8,6 +8,16 @@ From 0.3.0, each version is a semantic version, `MAJOR.MINOR.PATCH`.
 The sections before 0.3.0 use the old four part version `X.N.V.M`.
 One section is for one series of those versions.
 
+## Unreleased
+
+### Fixed
+
+- **Long names outside ASCII.** A channel name or a speaker name in a script
+  that uses more than one byte for each character could make a file name
+  longer than 255 bytes. The transcript, or the audio beside it, was then
+  lost. Names now also stop at a limit in bytes: 120 for the channel and 80
+  for the speaker.
+
 ## 1.0.0 (2026-12-11)
 
 The first stable release. It has the work that the roadmap planned as 0.3.0,

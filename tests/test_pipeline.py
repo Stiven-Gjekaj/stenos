@@ -198,6 +198,28 @@ def test_audio_is_written_out_when_requested(tmp_path: Path) -> None:
     assert not any(len(segment.pcm) > 0 for segment in sink.segments())
 
 
+def test_long_non_ascii_names_still_write_every_file(tmp_path: Path) -> None:
+    # The channel and the speaker together used to pass the 255 byte limit of
+    # a file name, so the transcript, or the audio beside it, was lost.
+    sink = build_sink(speech(0.0, 123456789012345678))
+
+    result = run_pipeline(
+        sink,
+        {123456789012345678: "\u4f1a" * 32},
+        channel_name="\u4f1a" * 80,
+        config=config_for(tmp_path, keep_audio=True),
+        backend=MockBackend(),
+        recorded_at=RECORDED_AT,
+    )
+
+    assert result.transcript_path.is_file()
+    assert result.sidecar_path.is_file()
+    assert len(result.audio_paths) == 1
+    assert result.audio_paths[0].is_file()
+    for path in (result.transcript_path, result.sidecar_path, result.audio_paths[0]):
+        assert len(path.name.encode("utf-8")) <= 255
+
+
 def test_no_audio_is_written_by_default(tmp_path: Path) -> None:
     sink = build_sink(speech(0.0, 11))
 

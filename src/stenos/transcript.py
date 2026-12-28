@@ -74,12 +74,37 @@ def format_timestamp(seconds: float) -> str:
     return f"[{hours:02d}:{minutes:02d}:{secs:02d}]"
 
 
-def sanitize_filename(name: str, *, fallback: str = "channel", max_length: int = 80) -> str:
+def _cut_to_bytes(text: str, max_bytes: int) -> str:
+    """Cut ``text`` so that its UTF-8 form is at most ``max_bytes`` long.
+
+    Whole characters only: a cut in the middle of a character gives bytes
+    that no file system can read back as the name that was asked for.
+    """
+    kept: list[str] = []
+    used = 0
+    for character in text:
+        size = len(character.encode("utf-8"))
+        if used + size > max_bytes:
+            break
+        kept.append(character)
+        used += size
+    return "".join(kept)
+
+
+def sanitize_filename(
+    name: str, *, fallback: str = "channel", max_length: int = 80, max_bytes: int = 120
+) -> str:
     """Reduce an arbitrary channel name to a portable file name component.
 
     Non-ASCII characters are preserved, since every supported platform accepts
     them in UTF-8 file names. Characters that are illegal on Windows, control
     characters, trailing dots and spaces, and reserved device names are not.
+
+    The name is cut at ``max_length`` characters and at ``max_bytes`` bytes of
+    UTF-8, whichever comes first. A file system limits a name to 255 bytes,
+    and a character outside ASCII uses more than one byte, so the character
+    limit alone let a long name in such a script pass here and fail when the
+    file was written. The byte cut never splits a character.
     """
     cleaned = "".join(
         "-" if character in _ILLEGAL_CHARACTERS or ord(character) < 32 else character
@@ -91,6 +116,7 @@ def sanitize_filename(name: str, *, fallback: str = "channel", max_length: int =
     # collapse does not: a prefix of a string with no run of separators in it
     # has none either, which 200,000 generated names agree on.
     cleaned = cleaned[:max_length].strip("-. ")
+    cleaned = _cut_to_bytes(cleaned, max_bytes).strip("-. ")
 
     if not cleaned:
         return fallback

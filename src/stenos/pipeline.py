@@ -86,6 +86,11 @@ def discard_audio(sink: TimestampedSink) -> None:
 #: Longest a speaker's name may run inside an audio file name.
 _SPEAKER_IN_FILENAME = 32
 
+#: The same limit in bytes of UTF-8. The stem holds up to 120 bytes of channel
+#: name, so 80 bytes here keep the longest audio name inside 255 bytes, with
+#: the counter and a user identifier of 20 digits.
+_SPEAKER_BYTES_IN_FILENAME = 80
+
 
 def save_audio(
     sink: TimestampedSink,
@@ -116,7 +121,10 @@ def save_audio(
         # against 260, so a full length name here plus an identifier plus a
         # directory to live in can pass it.
         speaker = sanitize_filename(
-            resolve_speaker(user_id, names), fallback="speaker", max_length=_SPEAKER_IN_FILENAME
+            resolve_speaker(user_id, names),
+            fallback="speaker",
+            max_length=_SPEAKER_IN_FILENAME,
+            max_bytes=_SPEAKER_BYTES_IN_FILENAME,
         )
         try:
             written.append(

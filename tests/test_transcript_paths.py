@@ -112,6 +112,28 @@ def test_long_names_are_truncated() -> None:
     assert len(cleaned) <= 80
 
 
+def test_long_non_ascii_names_are_cut_to_a_byte_limit() -> None:
+    # A file system limits a name to 255 bytes, not characters. Eighty
+    # characters of three bytes each passed the character limit and then
+    # failed when the transcript was written.
+    cleaned = sanitize_filename("\u4f1a" * 80)
+
+    assert len(cleaned.encode("utf-8")) <= 120
+    assert cleaned == "\u4f1a" * 40
+
+
+def test_the_byte_limit_never_splits_a_character() -> None:
+    cleaned = sanitize_filename("a" + "\U0001f600" * 40)
+
+    assert len(cleaned.encode("utf-8")) <= 120
+    assert cleaned.encode("utf-8").decode("utf-8") == cleaned
+
+
+def test_long_ascii_names_do_not_change() -> None:
+    assert sanitize_filename("a" * 80) == "a" * 80
+    assert sanitize_filename("a" * 200) == "a" * 80
+
+
 def test_truncation_does_not_leave_a_trailing_separator() -> None:
     cleaned = sanitize_filename(("word " * 40).strip())
 
