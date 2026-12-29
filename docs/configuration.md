@@ -79,6 +79,13 @@ If you know the language, set it.
 Then the transcription is faster and more accurate, because a short segment
 gives the detection little to work with.
 
+Some Linux desktops set `LANGUAGE` in the environment to a value such as
+`en_US:en`, for the language of menus and messages.
+Stenos ignores a value of that shape in the environment and uses the value in
+`.env`, or `auto` if `.env` has none.
+A value of that shape in `.env` itself stops Stenos at the start, with an
+error that names `LANGUAGE`.
+
 ---
 
 ## Segmentation
