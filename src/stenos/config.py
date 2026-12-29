@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 
 __all__ = [
     "BACKEND_AUTO",
@@ -332,10 +332,24 @@ def _read_backend(env: Mapping[str, str]) -> str:
     return _normalise_backend(raw, setting="WHISPER_BACKEND")
 
 
+def _is_locale_shaped(value: str) -> bool:
+    """True for a system locale such as ``en_US:en``, not a language code.
+
+    GNU gettext reads the variable ``LANGUAGE`` for the language of menus and
+    messages, and some Linux desktops set it. An ISO 639-1 code has neither
+    ``_`` nor ``:`` in it, so those two characters tell the two apart.
+    """
+    return "_" in value or ":" in value
+
+
 def _read_language(env: Mapping[str, str]) -> str | None:
     raw = _lookup(env, "LANGUAGE")
     if raw is None or raw.lower() == BACKEND_AUTO:
         return None
+    if _is_locale_shaped(raw):
+        raise ConfigError(
+            f"LANGUAGE must be an ISO 639-1 code such as 'en' or 'sq', or 'auto', got {raw!r}"
+        )
     return raw.lower()
 
 
@@ -355,9 +369,23 @@ def load_config(
     found the .env file of a source checkout from any working directory.
     """
     if env is None:
+        # Read the ambient LANGUAGE before load_dotenv merges the file into
+        # the environment. A locale-shaped value there comes from the desktop,
+        # not from the person who runs Stenos, and load_dotenv does not
+        # replace it with the value in .env. It is ignored below, so that the
+        # file value, or auto, decides. A locale-shaped value in the file
+        # itself is an error, and _read_language says so.
+        ambient_language = os.environ.get("LANGUAGE")
+        file_language = None
         if use_dotenv:
+            file_language = dotenv_values(Path.cwd() / ".env").get("LANGUAGE")
             load_dotenv(Path.cwd() / ".env")
-        env = os.environ
+        env = dict(os.environ)
+        if ambient_language is not None and _is_locale_shaped(ambient_language.strip()):
+            if file_language is None:
+                env.pop("LANGUAGE", None)
+            else:
+                env["LANGUAGE"] = file_language
 
     token = _lookup(env, "DISCORD_TOKEN")
     if token is None:

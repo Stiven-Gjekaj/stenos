@@ -43,6 +43,61 @@ def test_defaults_match_the_documented_values() -> None:
     assert config.output_dir == Path("transcripts")
 
 
+def test_a_desktop_locale_in_the_environment_does_not_replace_the_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # GNU gettext uses LANGUAGE for the language of menus and messages, and
+    # some Linux desktops set it to a value such as en_US:en. load_dotenv
+    # does not replace a variable that is already in the environment, so the
+    # desktop value used to win over the file and stop the transcription.
+    (tmp_path / ".env").write_text(
+        "DISCORD_TOKEN=token-value\nLANGUAGE=sq\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LANGUAGE", "en_US:en")
+    forget(monkeypatch, "DISCORD_TOKEN")
+
+    assert load_config().language == "sq"
+
+
+def test_a_desktop_locale_with_no_file_value_means_auto(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text("DISCORD_TOKEN=token-value\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LANGUAGE", "en_US:en")
+    forget(monkeypatch, "DISCORD_TOKEN")
+
+    assert load_config().language is None
+
+
+def test_a_language_code_in_the_environment_still_works(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text(
+        "DISCORD_TOKEN=token-value\nLANGUAGE=en\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LANGUAGE", "sq")
+    forget(monkeypatch, "DISCORD_TOKEN")
+
+    assert load_config().language == "sq"
+
+
+def test_a_locale_in_the_file_is_an_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / ".env").write_text(
+        "DISCORD_TOKEN=token-value\nLANGUAGE=en_US\n", encoding="utf-8"
+    )
+    monkeypatch.chdir(tmp_path)
+    forget(monkeypatch, "LANGUAGE")
+    forget(monkeypatch, "DISCORD_TOKEN")
+
+    with pytest.raises(ConfigError, match="LANGUAGE"):
+        load_config()
+
+
 def test_values_are_read_from_the_mapping() -> None:
     config = load_config(
         {
@@ -235,7 +290,9 @@ def test_the_env_file_comes_from_the_working_directory(
 ) -> None:
     monkeypatch.chdir(tmp_path)
     forget(monkeypatch, "DISCORD_TOKEN")
-    (tmp_path / ".env").write_text("DISCORD_TOKEN=from-the-working-directory\n", encoding="utf-8")
+    (tmp_path / ".env").write_text(
+        "DISCORD_TOKEN=from-the-working-directory\n", encoding="utf-8"
+    )
 
     assert load_config().discord_token == "from-the-working-directory"
 

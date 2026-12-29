@@ -12,6 +12,12 @@ One section is for one series of those versions.
 
 ### Fixed
 
+- **A desktop locale in `LANGUAGE`.** Some Linux desktops set `LANGUAGE` to a
+  value such as `en_US:en` for the language of menus and messages. That value
+  replaced the setting in `.env` and stopped the transcription at the end of
+  the call. Stenos now ignores such a value in the environment and uses the
+  value in `.env`, or `auto`. A value of that shape in `.env` itself is now
+  an error at the start, and the error names `LANGUAGE`.
 - **Long names outside ASCII.** A channel name or a speaker name in a script
   that uses more than one byte for each character could make a file name
   longer than 255 bytes. The transcript, or the audio beside it, was then
