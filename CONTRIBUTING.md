@@ -1,5 +1,8 @@
 # Contributing to Stenos
 
+Read the [rules of the ZeroWarnings organization](https://github.com/ZeroWarnings/.github/blob/main/CONTRIBUTING.md) first.
+They apply to this repository too.
+
 Thank you for your interest in Stenos.
 Stenos is a Discord bot that records each person in a voice call on a
 separate stream and transcribes the call on the same machine.
