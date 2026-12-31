@@ -4,7 +4,7 @@ The main claim of Stenos is this: each person is on a separate stream, and
 each line is at the correct time on one timeline.
 The unit tests prove this with packets that a test makes.
 Only a real call proves it with Discord.
-[Issue #4](https://github.com/Stiven-Gjekaj/stenos/issues/4) asks for this
+[Issue #4](https://github.com/ZeroWarnings/stenos/issues/4) asks for this
 test.
 
 ## What you need

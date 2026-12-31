@@ -14,7 +14,7 @@ and features.
   The end of [docs/architecture.md](docs/architecture.md) tells how.
 - Add platform checks in `tests/compat/`.
 - Record a real call with two or more people, and report the result in
-  [issue #4](https://github.com/Stiven-Gjekaj/stenos/issues/4).
+  [issue #4](https://github.com/ZeroWarnings/stenos/issues/4).
   [docs/live-test.md](docs/live-test.md) gives the steps.
 
 Before you start a large change, open an issue.
@@ -25,7 +25,7 @@ Then we agree on the approach before you write the code.
 You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or later.
 Voice receive needs libopus.
 
-    git clone https://github.com/Stiven-Gjekaj/stenos
+    git clone https://github.com/ZeroWarnings/stenos
     cd stenos
     sudo apt install -y libopus0 libsodium23   # or: brew install opus
     uv sync

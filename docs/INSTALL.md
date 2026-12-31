@@ -29,23 +29,23 @@ If the two are different, it stops.
 On macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1 | iex
 ```
 
 To install the newest pre-release:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.sh | sh -s -- --pre
+curl -fsSL https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.sh | sh -s -- --pre
 ```
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Pre
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1))) -Pre
 ```
 
 To install one version, give the tag, such as `v1.0.0`.
@@ -66,7 +66,7 @@ uv tool install "stenos[cuda]"    # other platforms, on CUDA or the CPU
 With Homebrew, on Apple Silicon or Linux:
 
 ```sh
-brew install stiven-gjekaj/tap/stenos
+brew install zerowarnings/tap/stenos
 ```
 
 The Homebrew formula installs the standalone executable.

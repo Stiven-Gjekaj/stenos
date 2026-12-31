@@ -6,16 +6,16 @@
 
 _One transcript, with a time and a speaker on each line. No audio leaves the machine._
 
-[![Downloads](https://img.shields.io/github/downloads/Stiven-Gjekaj/stenos/total?style=for-the-badge&label=downloads&labelColor=14151f&color=4f5bea&logo=github&logoColor=f4f5fa)](https://github.com/Stiven-Gjekaj/stenos/releases)
+[![Downloads](https://img.shields.io/github/downloads/ZeroWarnings/stenos/total?style=for-the-badge&label=downloads&labelColor=14151f&color=4f5bea&logo=github&logoColor=f4f5fa)](https://github.com/ZeroWarnings/stenos/releases)
 ![Python 3.11 to 3.13](https://img.shields.io/badge/python_3.11_to_3.13-4f5bea?style=for-the-badge&logo=python&logoColor=f4f5fa)
 ![macOS, Linux, Windows](https://img.shields.io/badge/macos_%C2%B7_linux_%C2%B7_windows-4f5bea?style=for-the-badge&logoColor=f4f5fa)
 ![Whisper on your machine](https://img.shields.io/badge/whisper_on_your_machine-22b8f5?style=for-the-badge&logoColor=14151f)
 [![GPL-3.0 licence](https://img.shields.io/badge/gpl--3.0_licence-14151f?style=for-the-badge&logoColor=f4f5fa)](LICENSE)
 
 <p align="center">
-  <a href="https://github.com/Stiven-Gjekaj/stenos/releases/latest"><img src="https://img.shields.io/github/v/release/Stiven-Gjekaj/stenos?style=for-the-badge&color=7b6cf6&labelColor=14151f&label=release" alt="Download the newest release"/></a>
-  <a href="https://github.com/Stiven-Gjekaj/stenos/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/Stiven-Gjekaj/stenos/ci.yml?branch=main&style=for-the-badge&label=ci&labelColor=14151f&color=4f5bea" alt="CI"/></a>
-  <a href="https://github.com/Stiven-Gjekaj/stenos/actions/workflows/compat.yml"><img src="https://img.shields.io/github/actions/workflow/status/Stiven-Gjekaj/stenos/compat.yml?branch=main&style=for-the-badge&label=platforms&labelColor=14151f&color=4f5bea" alt="Platform checks"/></a>
+  <a href="https://github.com/ZeroWarnings/stenos/releases/latest"><img src="https://img.shields.io/github/v/release/ZeroWarnings/stenos?style=for-the-badge&color=7b6cf6&labelColor=14151f&label=release" alt="Download the newest release"/></a>
+  <a href="https://github.com/ZeroWarnings/stenos/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ZeroWarnings/stenos/ci.yml?branch=main&style=for-the-badge&label=ci&labelColor=14151f&color=4f5bea" alt="CI"/></a>
+  <a href="https://github.com/ZeroWarnings/stenos/actions/workflows/compat.yml"><img src="https://img.shields.io/github/actions/workflow/status/ZeroWarnings/stenos/compat.yml?branch=main&style=for-the-badge&label=platforms&labelColor=14151f&color=4f5bea" alt="Platform checks"/></a>
 </p>
 
 <p align="center">
@@ -115,20 +115,20 @@ during a long inference.
 On macOS and Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1 | iex
 ```
 
 Or install from PyPI or Homebrew:
 
 ```sh
 uv tool install "stenos[mlx]"            # Apple Silicon; use [cuda] on other platforms
-brew install stiven-gjekaj/tap/stenos    # Apple Silicon and Linux
+brew install zerowarnings/tap/stenos    # Apple Silicon and Linux
 ```
 
 The script compares the download with the published checksum.

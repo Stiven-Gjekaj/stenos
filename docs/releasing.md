@@ -95,7 +95,7 @@ The `pypi` workflow publishes the wheel when a person publishes a release.
 Set it up one time:
 
 1. On PyPI, add a trusted publisher for the project `stenos`: the owner
-   `Stiven-Gjekaj`, the repository `stenos`, the workflow `pypi.yml`, and the
+   `ZeroWarnings`, the repository `stenos`, the workflow `pypi.yml`, and the
    environment `pypi`.
 2. On GitHub, make an environment with the name `pypi`.
 3. Set the repository variable `PUBLISH_PYPI` to `true`.
@@ -112,9 +112,9 @@ After you publish the release, submit them:
   Put the three `Stiven-Gjekaj.Stenos*.yaml` files in
   `manifests/s/Stiven-Gjekaj/Stenos/<version>/`, and open a pull request.
   Check them first with `winget validate` on Windows.
-- **Homebrew.** Make the repository `Stiven-Gjekaj/homebrew-tap` one time.
+- **Homebrew.** Make the repository `ZeroWarnings/homebrew-tap` one time.
   Put `stenos.rb` in its `Formula/` directory and push.
-  Then a person installs with `brew install stiven-gjekaj/tap/stenos`.
+  Then a person installs with `brew install zerowarnings/tap/stenos`.
 
 Do not submit a pre-release to winget or Homebrew.
 

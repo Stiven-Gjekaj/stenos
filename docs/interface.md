@@ -1,7 +1,7 @@
 # The window
 
 This page gives the design of the window, and the state of it in 1.0.0.
-It answers [issue #10](https://github.com/Stiven-Gjekaj/stenos/issues/10).
+It answers [issue #10](https://github.com/ZeroWarnings/stenos/issues/10).
 
 ---
 

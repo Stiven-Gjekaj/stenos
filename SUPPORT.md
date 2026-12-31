@@ -27,7 +27,7 @@ Put its output in each issue.
 ## Ask a question or report a problem
 
 - First, search the
-  [issues](https://github.com/Stiven-Gjekaj/stenos/issues).
+  [issues](https://github.com/ZeroWarnings/stenos/issues).
   Maybe a person asked the same question.
 - To report a bug, open a bug report with the output of `stenos --check`.
 - To ask for a feature, open a feature request.
