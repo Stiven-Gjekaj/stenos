@@ -5,7 +5,7 @@ files to the draft release. A person then submits them:
 
 - the three winget files to microsoft/winget-pkgs, in
   manifests/s/Stiven-Gjekaj/Stenos/<version>/
-- stenos.rb to the tap repository Stiven-Gjekaj/homebrew-tap, in Formula/
+- stenos.rb to the tap repository ZeroWarnings/homebrew-tap, in Formula/
 
     python scripts/package_manifests.py --tag v0.3.0 --sums assets/SHA256SUMS --out assets
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-REPOSITORY = "https://github.com/Stiven-Gjekaj/stenos"
+REPOSITORY = "https://github.com/ZeroWarnings/stenos"
 IDENTIFIER = "Stiven-Gjekaj.Stenos"
 SUMMARY = "A Discord bot that records each voice in a call and transcribes the call on your machine"
 MANIFEST_VERSION = "1.28.0"

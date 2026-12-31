@@ -38,7 +38,7 @@ if not SCRIPTS.is_dir():
 #: reads plus enough of its neighbours to keep the shape honest: tag_name is
 #: not the first key, and other keys end in _name.
 LATEST = """\
-{"url":"https://api.github.com/repos/Stiven-Gjekaj/stenos/releases/1",\
+{"url":"https://api.github.com/repos/ZeroWarnings/stenos/releases/1",\
 "id":1,"author":{"login":"Stiven-Gjekaj"},"node_id":"RE_x",\
 "tag_name":"v0.2.0.3","target_commitish":"main","name":"Beta v0.2.0",\
 "draft":false,"prerelease":false,"created_at":"2026-08-07T00:00:00Z"}

@@ -2,7 +2,7 @@
 # Installs the `stenos` executable from the latest GitHub release.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.sh | sh
 #
 # The newest stable release by default. For the newest pre-release, which is
 # what every alpha is published as:
@@ -18,7 +18,7 @@
 
 set -eu
 
-REPO="Stiven-Gjekaj/stenos"
+REPO="ZeroWarnings/stenos"
 INSTALL_DIR="${STENOS_INSTALL_DIR:-$HOME/.local/bin}"
 RAW_URL="https://raw.githubusercontent.com/$REPO/main/scripts/install.sh"
 

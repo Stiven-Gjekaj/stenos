@@ -1,12 +1,12 @@
 # Installs the stenos executable from the latest GitHub release.
 #
 # Usage, for the newest stable release:
-#   irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1 | iex
 #
 # For the newest pre-release, which is what every alpha is published as, or for
 # one exact version:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Pre
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Stiven-Gjekaj/stenos/main/scripts/install.ps1))) -Version v1.0.0
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1))) -Pre
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/ZeroWarnings/stenos/main/scripts/install.ps1))) -Version v1.0.0
 #
 # It refuses rather than guesses: an unsupported architecture, a missing
 # checksum, or a checksum that does not match all stop the script. A wrong
@@ -22,7 +22,7 @@ param(
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
 
-$Repo = "Stiven-Gjekaj/stenos"
+$Repo = "ZeroWarnings/stenos"
 
 function Fail($message) {
     Write-Error "install.ps1: $message"

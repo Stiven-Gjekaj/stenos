@@ -43,8 +43,8 @@ mlx = [
 cuda = ["faster-whisper>=1.1"]
 
 [project.urls]
-Homepage = "https://github.com/Stiven-Gjekaj/stenos"
-Repository = "https://github.com/Stiven-Gjekaj/stenos"
+Homepage = "https://github.com/ZeroWarnings/stenos"
+Repository = "https://github.com/ZeroWarnings/stenos"
 
 [dependency-groups]
 dev = [
