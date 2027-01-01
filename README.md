@@ -222,6 +222,7 @@ Stenos is under the GPL-3.0-or-later licence.
 Each copy and each fork must keep this licence and publish its source.
 [LICENSE](LICENSE) has the full text, and [TERMS.md](TERMS.md) has the terms
 of the project.
+[PRIVACY.md](PRIVACY.md) tells what data Stenos reads, keeps, and sends.
 
 <div align="center">
 <sub>The name comes from the Greek <i>stenos</i>, the root of stenography: a word-for-word record of a meeting, with a speaker on each line.</sub>
